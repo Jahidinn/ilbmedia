@@ -1,0 +1,42 @@
+# Audit cakupan master prompt
+
+Status menjelaskan cakupan sumber yang diserahkan. Verifikasi eksekusi terpisah tersedia di [hasil pengujian](TEST_REPORT.md). Audit dipulihkan dan diperbarui pada 1 Desember 2026. Fitur lanjutan dan tahapan penerimaan tersisa tercantum di tabel.
+
+| Bagian | Cakupan dalam sumber | Kekurangan atau kondisi |
+|---|---|---|
+| 1–3 · Tujuan, brand, stack | Proyek Laravel 13 dan PHP 8.4, lockfile dependency, Blade, Tailwind 4, Alpine, Filament 5, Livewire, Vite, PHPUnit, Playwright, Laravel Mail, Redis, Horizon, MySQL 8.4 dan Compose. Nama dan aset brand dapat diatur. | Akun Xendit, SMTP, data legal, logo serta poster sebenarnya memerlukan konfigurasi operator. |
+| 4–5 · Desain dan UX | Warna navy, Manrope/Inter, landing SSR, poster admin atau showcase dengan cadangan foto editorial, kontrol responsif, preview file, form berlangkah, AJAX, drawer navigasi publik dan drawer filter tabel admin. | Verifikasi pada perangkat Android dan iOS fisik masih diperlukan. Checkout berbayar membutuhkan JavaScript. |
+| 6 · Landing CMS | Hero, paket, perbandingan, langkah, FAQ, showcase, data aktual jika terbit, kontak, SEO, kebijakan dan urutan section. | Isi kebijakan dan poster asli menunggu materi operator. |
+| 7 · Paket | Enam paket awal nonaktif, admin CRUD, harga/kuota/benefit/requirement, pajak, snapshot dan proteksi histori. | Aktivasi dan harga bisnis dilakukan setelah tinjauan operator. |
+| 8–9 · Guest dan multi-package | Checkout tamu, normalisasi nomor, banyak paket/unit, event dan slot independen, satu invoice dan satu portal. | Akun pelanggan opsional belum diimplementasikan. |
+| 10 · Xendit | Payments API V3 untuk QRIS, webhook terverifikasi, retry kondisi terminal, rekonsiliasi, refund, Rp0 tanpa gateway, safe hold untuk status ambigu. | Sandbox dan live belum diuji. Implementasi kanal berfokus pada QRIS. Finance dapat menyinkronkan biaya dan settlement untuk pembayaran terverifikasi per mode transaksi. Late capture dengan reservasi yang sudah lepas perlu ditangani Finance. |
+| 11–12 · Free/Kolaborasi | Form terpisah, bukti Instagram/Evenverse, validasi domain, persetujuan manual dan gate materi. | Pemeriksaan follow dan event dilakukan staf. |
+| 13 · Voucher | Persentase, nominal, batas, periode, 100%, personal, eligibility, reservasi dan histori serta CSV terkait. | Tes konkurensi MySQL tersedia dan masih menunggu environment. |
+| 14 · Pajak | Default nonaktif, inklusif/eksklusif, tarif umum efektif dan per paket, snapshot, audit. | Rincian pajak dapat diatur terpisah. Refund pembayaran utama mencatat penyesuaian pajak serta diskon di log audit. |
+| 15 · Materi | Draft, autosave, XHR progres, multi-upload, preview/original, urut/hapus, salin materi, riwayat review dan revisi. | Integrasi storage S3-compatible dan pemeliharaan orphan file memerlukan pekerjaan lanjutan. |
+| 16 · Jadwal | Per slot, lead time, hari libur, interval, kapasitas, konflik, jadwal request/final, reschedule dan kalender. | Konfirmasi menentukan kapasitas. Permintaan hanya memeriksa keadaan saat itu. |
+| 17–18 · Portal dan status | Tautan hash sekali pakai, kedaluwarsa, pencabutan sesi/token, invoice, progres, status tiap unit, riwayat, slot dan insight. | Admin dapat membatalkan item tanpa pembayaran sebelum publikasi. Pesanan berbayar mengikuti alur refund. |
+| 19 · Admin | Panel Filament bertema navy, halaman dashboard, pengajuan/review, pusat posting, insight, transaksi, CMS dan pengaturan. | Dashboard menampilkan agenda dua hari WIB, tenggat insight tambahan dan peringatan pengiriman notifikasi gagal. Ringkasan pendapatan dan analitik distribusi masih dapat diperluas. |
+| 20 · Posting Center | Poster, caption, tautan pelanggan, PIC, filter, dokumen asli, ZIP, jadwal dan pencatatan permalink. Agenda, Mingguan, dan Bulanan tersedia. | Posting manual. Web Share adalah peningkatan opsional dan belum tersedia. |
+| 21 · Insight | Per slot, beberapa laporan, foto, metrik opsional, draf/rilis, kelola screenshot dan audit. | Tenggat tambahan berasal dari snapshot paket dan dihitung sejak posting. Pengingat, penyaringan dan rilis tersedia per tenggat. Pesanan selesai setelah semua laporan terjadwal dirilis. |
+| 22 · Invoice | PDF A4, nomor unik, detail multi-unit, snapshot, baris diskon terpisah, status, preview dan email akses. | Nomor bulanan atau tahunan, tanda tangan/stempel privat, pratinjau PDF konfigurasi tersimpan, dan bukti pengajuan Rp0 opsional tersedia. |
+| 23 · Kontak | Kontak publik dan portal, WhatsApp click-to-chat, email, Instagram dan template pesan. | Routing kontak per paket belum tersedia. |
+| 24 · Notifikasi | Laravel Mail melalui queue, template dan toggle di admin, log dedup, notifikasi perubahan status dan reminder. | Riwayat notifikasi tersedia di panel audit. Dashboard menampilkan notifikasi yang kehabisan retry dan mencatat peristiwa untuk monitoring. Peringatan eksternal saat worker mati dan verifikasi SMTP produksi masih terbuka. |
+| 25–26 · Panduan | 18 artikel pelanggan yang dapat dicari, kategori, artikel terkait, gambar pilihan dan panduan admin. | Tautan video memakai kolom referensi umum. Kurasi manual relasi artikel dan screenshot setiap artikel belum tersedia. |
+| 27 · Laporan | CSV publikasi, insight, PIC, jenis paket, status, promo/voucher dan snapshot harga. Transaksi mencatat refund. | Refund terverifikasi dialokasikan per item untuk CSV finance. CSV settlement khusus Finance memuat biaya aktual dan status settlement per pembayaran dari data Xendit. Analitik agregat per PIC, pendapatan setelah biaya di dashboard dan distribusi paket masih terbuka. |
+| 28 · Autentikasi admin | Login Filament, reset email/CLI, profil, 2FA, role, pembatasan akses, akun aktif, perlindungan Super Admin. Pemilik akun dapat melihat sesi, mencabut satu sesi lain, atau keluar dari semua perangkat. | Daftar sesi menampilkan user agent dan aktivitas terakhir. |
+| 29–34 · Data, arsitektur, route, file, keamanan, kinerja | Migrasi, FK/constraint, snapshot, locking, indexes, private media, audit, throttle/CSRF, cache/worker Redis, pagination dan debounce. | Normalisasi beberapa modul memakai snapshot JSON. Audit penetrasi, beban dan konkurensi MySQL masih diperlukan. |
+| 35–38 · Docker, localhost, environment, script | Dockerfile multi-stage, overlay dev/prod, HTTPS, MySQL/Redis, script setup/deploy/backup/restore/rollback dan contoh konfigurasi. | Compose divalidasi. Build/startup dan backup/restore container belum diverifikasi. Jadwal backup dikonfigurasi melalui timer host. |
+| 39–40 · Seed dan checklist | Starter nonaktif, seed idempotent tanpa transaksi, demo khusus lokal, role, FAQ, panduan, konfigurasi awal dan checklist aktual. | Status checklist pembayaran mencerminkan transaksi terverifikasi yang sudah tercatat. |
+| 41–42 · Struktur dan docs | Source lengkap, dua lockfile, diagram ERD, dokumentasi developer/admin/pelanggan dan prosedur deployment. | Referensi vendor dan hasil uji disertakan di dalam ZIP. |
+| 43–46 · QA, migrasi situs, SEO, DoD | PHPUnit, Playwright, CI, health, sitemap, noindex, canonical, FAQ dan prosedur staging/go-live. | Uji merchant, perangkat fisik, startup Docker, dan pengujian infrastruktur production tetap terbuka. |
+| 47–49 · Tahapan dan penyerahan | Implementasi, tes, audit cakupan, source ZIP, contoh environment dan instalasi. | Definisi selesai pengguna belum seluruhnya terpenuhi. |
+| 50 · Promo | Promo harga, persentase, nominal, periode, kuantitas, bundle, pelanggan baru, kuota, stacking, audit dan harga coret. | Countdown tidak ditampilkan. Laporan agregasi promo/paket tingkat lanjut dan konkurensi MySQL perlu verifikasi. |
+| 51 · AJAX | Cart, quote, voucher, pajak, autosave, duplikasi, upload, slot, pelacakan, pencarian, polling, dan aksi admin Livewire. | Submit materi memperbarui item terkait dan riwayat tanpa reload. Perubahan status pembayaran terverifikasi memperbarui hak dan formulir di bagian detail tanpa reload. Skenario jaringan buruk, seluruh aksi admin di perangkat, dan seluruh lintasan AJAX belum memiliki tes browser individual. |
+
+## Keputusan konfigurasi
+
+- Mata uang IDR integer, tampilan WIB, penyimpanan UTC.
+- Asumsi awal 24 unit maksimum per pesanan, file 10 MB dengan batas 24 MP, serta satu set poster dan caption per item.
+- Email lama tetap menjadi identitas akses tiap pesanan melalui snapshot. Update profil pelanggan tidak mengubah email invoice lama.
+- Paket Free/Evenverse dikelola secara manual. Sistem tidak memberikan data legal, testimoni, atau angka bisnis bawaan.
