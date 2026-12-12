@@ -1,0 +1,283 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Publication;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+class Workflow
+{
+    public function canEdit(OrderItem $item): bool
+    {
+        return $this->canAccessMaterials($item) && in_array($item->material_status, ['draft', 'revision_required'], true);
+    }
+
+    public function canAccessMaterials(OrderItem $item): bool
+    {
+        return in_array($item->order->payment_status, ['paid', 'no_payment_required', 'not_applicable', 'partially_refunded'], true)
+            && in_array($item->verification_status, ['approved', 'not_required'], true)
+            && $item->status !== 'cancelled';
+    }
+
+    public function updateItem(OrderItem $item, callable $callback): mixed
+    {
+        return DB::transaction(function () use ($item, $callback) {
+            $order = Order::query()->lockForUpdate()->findOrFail($item->order_id);
+            $fresh = OrderItem::query()->lockForUpdate()->findOrFail($item->id);
+            $fresh->setRelation('order', $order);
+            $result = $callback($fresh);
+            $this->refreshItem($fresh);
+            $this->aggregate($order);
+
+            return $result;
+        }, 3);
+    }
+
+    public function verify(OrderItem $item, bool $approved, ?string $reason): void
+    {
+        $this->updateItem($item, function (OrderItem $fresh) use ($approved, $reason) {
+            abort_unless($fresh->status !== 'cancelled' && $fresh->verification_status === 'pending', 409);
+            $fresh->update(['verification_status' => $approved ? 'approved' : 'rejected', 'review_notes' => $reason]);
+            $this->event($fresh, $approved ? 'verification.approved' : 'verification.rejected', $approved ? 'Pengajuan disetujui' : 'Pengajuan ditolak', $reason);
+        });
+    }
+
+    public function canCancel(OrderItem $item): bool
+    {
+        return in_array($item->order->payment_status, ['not_applicable', 'no_payment_required'], true)
+            && ! in_array($item->status, ['verification_rejected', 'cancelled'], true)
+            && ! $item->publications->contains('status', 'published');
+    }
+
+    public function cancel(OrderItem $item, string $reason): void
+    {
+        $this->updateItem($item, function (OrderItem $fresh) use ($reason) {
+            abort_unless($this->canCancel($fresh), 409, 'Item ini sudah dipublikasikan atau terkait dengan pembayaran.');
+            $fresh->publications()->update(['status' => 'cancelled']);
+            $fresh->update(['review_notes' => $reason, 'status' => 'cancelled']);
+            $this->event($fresh, 'item.cancelled', 'Item pesanan dibatalkan', $reason);
+        });
+    }
+
+    public function submit(OrderItem $item): void
+    {
+        $this->updateItem($item, function (OrderItem $fresh) {
+            abort_unless($this->canEdit($fresh), 403);
+            $slots = $fresh->publications()->get();
+            $fresh->load('files');
+            foreach ($slots as $slot) {
+                $slot->setRelation('item', $fresh);
+                if (blank($slot->captionForPosting()) || $slot->postersForPosting()->isEmpty()) {
+                    throw ValidationException::withMessages(['caption' => "Lengkapi caption dan minimal satu poster untuk posting ke-{$slot->sequence}."]);
+                }
+            }
+            $fresh->update(['material_status' => 'under_review']);
+            $submission = [
+                'caption' => $fresh->caption, 'notes' => $fresh->customer_notes,
+                'file_ids' => $fresh->files()->pluck('id')->all(),
+                'requests' => $slots->map(fn (Publication $slot) => [
+                    'sequence' => $slot->sequence, 'requested_at' => $slot->requested_at, 'request_notes' => $slot->request_notes,
+                    'caption' => $slot->captionForPosting(), 'file_ids' => $slot->postersForPosting()->modelKeys(),
+                    'participant_handle' => $slot->participant_handle,
+                ])->all(),
+            ];
+            $this->event($fresh, 'material.submitted', 'Materi diterima', context: $submission);
+        });
+    }
+
+    public function review(OrderItem $item, bool $approved, ?string $reason): void
+    {
+        $this->updateItem($item, function (OrderItem $fresh) use ($approved, $reason) {
+            abort_unless($this->canAccessMaterials($fresh) && $fresh->material_status === 'under_review', 409);
+            if (! $approved && blank($reason)) {
+                throw ValidationException::withMessages(['reason' => 'Jelaskan perbaikan yang diperlukan.']);
+            }
+            $fresh->update(['material_status' => $approved ? 'approved' : 'revision_required', 'review_notes' => $reason]);
+            $this->event($fresh, $approved ? 'material.approved' : 'material.revision', $approved ? 'Materi disetujui' : 'Materi perlu diperbaiki', $reason);
+        });
+    }
+
+    public function draft(OrderItem $item, array $data): void
+    {
+        $this->updateItem($item, function (OrderItem $fresh) use ($data) {
+            abort_unless($this->canEdit($fresh), 403);
+            $fresh->update(array_intersect_key($data, array_flip(['caption', 'customer_notes', 'event_name', 'event_date'])));
+        });
+    }
+
+    public function publicationMaterials(OrderItem $item, Publication $publication, array $data): void
+    {
+        $this->updateItem($item, function (OrderItem $fresh) use ($publication, $data) {
+            abort_unless($this->canEdit($fresh), 403);
+            $slot = $fresh->publications()->lockForUpdate()->findOrFail($publication->id);
+            abort_if(in_array($slot->status, ['published', 'cancelled'], true), 409);
+            $ids = $data['poster_mode'] === 'select' ? array_map('intval', $data['poster_ids'] ?? []) : null;
+            if ($ids !== null && (empty($ids) || array_diff($ids, $fresh->files()->pluck('id')->all()))) {
+                throw ValidationException::withMessages(['poster_ids' => 'Pilih minimal satu poster dari item ini.']);
+            }
+            $slot->update([
+                'caption_override' => $data['caption_override'] ?? null,
+                'poster_ids' => $ids,
+                'participant_handle' => isset($data['participant_handle']) ? strtolower(ltrim($data['participant_handle'], '@')) : null,
+            ]);
+        });
+    }
+
+    public function markParticipantTagged(Publication $publication, bool $tagged): void
+    {
+        $this->updateItem($publication->item, function (OrderItem $item) use ($publication, $tagged) {
+            $slot = $item->publications()->lockForUpdate()->findOrFail($publication->id);
+            abort_unless($slot->status === 'published' && $slot->participant_handle, 409);
+            if ($slot->participant_tagged !== $tagged) {
+                $slot->update(['participant_tagged' => $tagged]);
+                Audit::record('publication.participant_tag_updated', $item->order, ['publication' => $slot->id, 'tagged' => $tagged]);
+            }
+        });
+    }
+
+    public function schedule(Publication $publication, array $data, bool $confirmed): void
+    {
+        $this->updateItem($publication->item, function (OrderItem $item) use ($publication, $data, $confirmed) {
+            $slot = $item->publications()->whereKey($publication->id)->lockForUpdate()->firstOrFail();
+            abort_if(in_array($slot->status, ['published', 'cancelled'], true), 409);
+            abort_unless($confirmed ? $this->canAccessMaterials($item) && $item->material_status === 'approved' : $this->canEdit($item) && $item->package_snapshot['allow_schedule_request'], 403);
+            $settings = $this->scheduleSettings();
+            $at = $this->validateTime($data['date'], $data['time'], $slot, $settings);
+            if ($confirmed) {
+                $day = $at->copy()->timezone(config('ilb.timezone'))->toDateString();
+                DB::table('sequences')->insertOrIgnore(['name' => 'schedule:'.$day, 'value' => 0]);
+                DB::table('sequences')->where('name', 'schedule:'.$day)->lockForUpdate()->first();
+                $this->checkCapacity($at, $slot, $settings, true);
+                $changed = $slot->scheduled_at !== null;
+                $slot->update(['scheduled_at' => $at, 'status' => 'scheduled', 'assigned_to' => $data['assigned_to'] ?? auth()->id(), 'admin_notes' => $data['notes'] ?? null]);
+                $this->event($item, $changed ? 'schedule.changed' : 'schedule.confirmed', $changed ? 'Jadwal posting diubah' : 'Jadwal posting dikonfirmasi', $at->copy()->timezone(config('ilb.timezone'))->format('d/m/Y H:i').' WIB', ['publication' => $slot->id]);
+            } else {
+                $this->checkCapacity($at, $slot, $settings);
+                $slot->update(['requested_at' => $at, 'request_notes' => $data['notes'] ?? null]);
+            }
+        });
+    }
+
+    public function available(Publication $slot, array $data): void
+    {
+        abort_unless($this->canEdit($slot->item) && $slot->item->package_snapshot['allow_schedule_request'], 403);
+        $settings = $this->scheduleSettings();
+        $at = $this->validateTime($data['date'], $data['time'], $slot, $settings);
+        $this->checkCapacity($at, $slot, $settings);
+    }
+
+    private function scheduleSettings(): array
+    {
+        return Settings::get('schedule') + ['opens' => '08:00', 'closes' => '22:00', 'days' => [1, 2, 3, 4, 5, 6, 7], 'holidays' => [], 'lead_hours' => 24, 'interval' => 30, 'capacity' => 15, 'allow_conflicts' => false];
+    }
+
+    private function validateTime(string $date, string $time, Publication $slot, array $settings): Carbon
+    {
+        $local = Carbon::createFromFormat('!Y-m-d H:i', $date.' '.$time, config('ilb.timezone'));
+        [$openHour, $openMinute] = array_map('intval', explode(':', $settings['opens']));
+        $minutes = $local->hour * 60 + $local->minute - $openHour * 60 - $openMinute;
+        $alreadySet = $slot->scheduled_at?->equalTo($local);
+        if (! $alreadySet && ($local->lessThan(now()->addHours((int) $settings['lead_hours'])) || $time < $settings['opens'] || $time > $settings['closes']
+            || ! in_array($local->dayOfWeekIso, array_map('intval', $settings['days']), true)
+            || in_array($date, $settings['holidays'], true) || $minutes % max(1, $settings['interval']) !== 0)) {
+            throw ValidationException::withMessages(['time' => 'Pilih waktu sesuai hari kerja, interval, dan waktu minimum pemesanan.']);
+        }
+
+        return $local->utc();
+    }
+
+    private function checkCapacity(Carbon $at, Publication $slot, array $settings, bool $lock = false): void
+    {
+        $start = $at->copy()->timezone(config('ilb.timezone'))->startOfDay()->utc();
+        $query = Publication::query()->whereKeyNot($slot->id)->whereIn('status', ['scheduled', 'published'])
+            ->where('scheduled_at', '>=', $start)->where('scheduled_at', '<', $start->copy()->addDay());
+        $booked = ($lock ? $query->lockForUpdate() : $query)->get(['id', 'scheduled_at']);
+        if ($booked->count() >= $settings['capacity'] || (! $settings['allow_conflicts'] && $booked->contains(fn ($row) => $row->scheduled_at->equalTo($at)))) {
+            throw ValidationException::withMessages(['time' => 'Slot ini penuh. Pilih waktu lain.']);
+        }
+    }
+
+    public function publish(Publication $publication, string $url, ?string $notes): void
+    {
+        if (! Identity::httpsHost($url, ['instagram.com', 'www.instagram.com'])
+            || ! preg_match('~^/(p|reel|tv)/[A-Za-z0-9_-]+/?$~D', parse_url($url, PHP_URL_PATH) ?? '')) {
+            throw ValidationException::withMessages(['instagram_url' => 'Masukkan tautan postingan atau Reel Instagram yang valid.']);
+        }
+        $this->updateItem($publication->item, function (OrderItem $item) use ($publication, $url, $notes) {
+            $slot = $item->publications()->whereKey($publication->id)->lockForUpdate()->firstOrFail();
+            abort_unless($this->canAccessMaterials($item) && $item->material_status === 'approved' && $slot->status === 'scheduled', 409);
+            $publishedAt = now();
+            $slot->update([
+                'status' => 'published', 'instagram_url' => $url, 'published_at' => $publishedAt,
+                'published_by' => auth()->id(), 'admin_notes' => $notes ?? $slot->admin_notes,
+                'insight_due_at' => $item->package_snapshot['includes_insight'] ? $publishedAt->copy()->addHours($item->package_snapshot['insight_due_hours']) : null,
+            ]);
+            if ($item->package_snapshot['includes_insight']) {
+                foreach ($item->package_snapshot['additional_insight_hours'] ?? [] as $hours) {
+                    $slot->insightDeadlines()->create([
+                        'offset_hours' => $hours, 'due_at' => $publishedAt->copy()->addHours($hours),
+                    ]);
+                }
+            }
+            $this->event($item, 'publication.published', 'Postingan telah terbit', $url, ['publication' => $slot->id]);
+        });
+    }
+
+    public function refreshItem(OrderItem $item): void
+    {
+        $slots = $item->publications()->withExists(['insightDeadlines as has_open_insight_deadlines' => fn ($query) => $query->whereNull('released_at')])->get()->where('status', '!=', 'cancelled');
+        $material = $item->material_status;
+        $status = match (true) {
+            $item->status === 'cancelled', $item->order->payment_status === 'refunded' => 'cancelled',
+            in_array($item->order->payment_status, ['pending', 'expired', 'failed', 'late_paid_review'], true) => 'pending_payment',
+            $item->verification_status === 'rejected' => 'verification_rejected',
+            in_array($item->verification_status, ['pending', 'awaiting_payment'], true) => 'pending_verification',
+            $material === 'draft' => 'awaiting_material',
+            $material !== 'approved' => $material,
+            $slots->isNotEmpty() && $slots->every(fn ($slot) => $slot->status === 'published' && in_array($slot->insight_status, ['available', 'not_required'], true) && ! $slot->has_open_insight_deadlines) => 'completed',
+            $slots->isNotEmpty() && $slots->every(fn ($slot) => $slot->status === 'published') => 'published',
+            $slots->contains(fn ($slot) => in_array($slot->status, ['scheduled', 'published'], true)) => 'scheduled',
+            default => 'approved',
+        };
+        if ($status !== $item->status) {
+            Audit::record('item.status', $item->order, ['item' => $item->id, 'from' => $item->status, 'to' => $status]);
+            $item->update(['status' => $status]);
+        }
+    }
+
+    public function aggregate(Order $order): void
+    {
+        $items = $order->items()->pluck('status');
+        if ($items->isEmpty()) {
+            return;
+        }
+        $active = $items->diff(['cancelled', 'verification_rejected']);
+        $status = match (true) {
+            $active->isEmpty() => $items->contains('verification_rejected') ? 'verification_rejected' : 'cancelled',
+            $active->every(fn ($status) => $status === 'completed') => 'completed',
+            $active->unique()->count() === 1 => $active->first(),
+            default => 'in_progress',
+        };
+        if ($status !== $order->status) {
+            Audit::record('order.status', $order, ['from' => $order->status, 'to' => $status]);
+            $order->update(['status' => $status]);
+            if ($status === 'completed') {
+                Notices::send($order, 'order.completed', 'Pesanan selesai', 'Seluruh publikasi yang termasuk dalam pesanan Anda telah selesai.', route('track'));
+            }
+        }
+    }
+
+    public function event(OrderItem $item, string $event, string $title, ?string $notes = null, array $context = []): void
+    {
+        Audit::record($event, $item->order, $context + ['item' => $item->id, 'notes' => $notes]);
+        if ($event === 'material.submitted' && ($operations = config('ilb.operations_email'))) {
+            Notices::queue($item->order, $operations, 'material.new_admin', 'Materi baru', $item->event_name, route('filament.admin.pages.orders'), (string) Str::uuid());
+        }
+        Notices::send($item->order, $event, $title, $notes ?: $title.'.', route('track'), (string) Str::uuid());
+    }
+}
