@@ -1,0 +1,32 @@
+<?php
+
+return [
+    'accepted' => ':attribute perlu disetujui.',
+    'after' => ':attribute harus setelah :date.',
+    'alpha_dash' => ':attribute hanya boleh berisi huruf, angka, tanda hubung, dan garis bawah.',
+    'array' => ':attribute harus berupa daftar.',
+    'confirmed' => 'Konfirmasi :attribute tidak cocok.',
+    'current_password' => 'Password saat ini salah.',
+    'date_format' => 'Format :attribute harus :format.',
+    'distinct' => ':attribute tidak boleh berulang.',
+    'email' => 'Masukkan alamat email yang valid.',
+    'file' => 'Pilih berkas yang valid.',
+    'in' => 'Pilihan :attribute tidak tersedia.',
+    'integer' => ':attribute harus berupa angka bulat.',
+    'max' => ['array' => ':attribute maksimal :max item.', 'file' => 'Ukuran :attribute maksimal :max KB.', 'numeric' => ':attribute maksimal :max.', 'string' => ':attribute maksimal :max karakter.'],
+    'mimes' => 'Tipe :attribute harus :values.',
+    'min' => ['array' => ':attribute minimal :min item.', 'numeric' => ':attribute minimal :min.', 'string' => ':attribute minimal :min karakter.'],
+    'present' => ':attribute diperlukan.',
+    'regex' => 'Format :attribute tidak valid.',
+    'required' => ':attribute wajib diisi.',
+    'string' => ':attribute harus berupa teks.',
+    'unique' => ':attribute sudah digunakan.',
+    'url' => 'Masukkan tautan :attribute yang valid.',
+    'uuid' => ':attribute tidak valid.',
+    'attributes' => [
+        'name' => 'Nama', 'whatsapp' => 'Nomor WhatsApp', 'code' => 'Kode pesanan', 'cart' => 'Paket pesanan',
+        'cart.*.event_name' => 'Nama event', 'event_name' => 'Nama event', 'email' => 'Email', 'date' => 'Tanggal', 'time' => 'Jam',
+        'files.*' => 'Berkas gambar', 'files' => 'Poster', 'terms' => 'Penggunaan data', 'follow_confirmed' => 'Pernyataan mengikuti akun',
+        'instagram_url' => 'profil Instagram', 'evenverse_url' => 'event Evenverse', 'checkout_key' => 'Sesi pesanan',
+    ],
+];
