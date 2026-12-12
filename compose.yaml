@@ -1,0 +1,86 @@
+name: ilbmedia
+
+x-web: &web
+  image: ilbmedia-app:${APP_IMAGE_TAG:-local}
+  env_file: .env
+  volumes:
+    - private:/var/www/html/storage/app/private
+    - public:/var/www/html/storage/app/public
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+  depends_on:
+    mysql:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  app:
+    <<: *web
+    build:
+      context: .
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/up"]
+      interval: 15s
+      timeout: 4s
+      retries: 8
+      start_period: 25s
+  queue:
+    <<: *web
+    command: ["php", "artisan", "horizon"]
+    stop_grace_period: 120s
+    healthcheck:
+      test: ["CMD", "healthcheck-horizon"]
+      interval: 30s
+      timeout: 8s
+      retries: 5
+  scheduler:
+    <<: *web
+    command: ["php", "artisan", "schedule:work", "--no-interaction"]
+    healthcheck:
+      test: ["CMD", "healthcheck-schedule"]
+      interval: 30s
+      timeout: 8s
+      retries: 5
+      start_period: 70s
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:?Atur DB_DATABASE pada .env}
+      MYSQL_USER: ${DB_USERNAME:?Atur DB_USERNAME pada .env}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Atur DB_PASSWORD pada .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Atur MYSQL_ROOT_PASSWORD pada .env}
+    volumes:
+      - mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -u\"$$MYSQL_USER\" -h 127.0.0.1 -e 'SELECT 1' \"$$MYSQL_DATABASE\" >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 25s
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Atur REDIS_PASSWORD pada .env}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+
+volumes:
+  mysql:
+  redis:
+  private:
+  public:
