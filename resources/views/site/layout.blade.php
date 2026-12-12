@@ -15,7 +15,7 @@
     $description = $seo['description'] ?? 'Layanan media partner Instagram untuk lomba, beasiswa, dan event.';
 @endphp
 <!doctype html>
-<html lang="id" class="ilb-midnight">
+<html lang="id" class="{{ request()->routeIs('home') ? 'ilb-home' : 'ilb-midnight' }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">

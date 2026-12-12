@@ -40,101 +40,6 @@
     box-shadow: 0 12px 30px rgb(0 4 14 / .46);
 }
 
-/* The reference's grid and glows are limited to presentation surfaces. */
-.ilb-midnight .landing-hero {
-    background: radial-gradient(ellipse at 75% 14%, rgb(36 125 190 / .19), transparent 60%),
-        radial-gradient(ellipse at 14% 60%, rgb(55 65 161 / .20), transparent 58%),
-        var(--ilb-dark-grid), var(--ilb-canvas);
-    background-size: auto, auto, 44px 44px, 44px 44px, auto;
-    border-color: var(--ilb-divider);
-}
-.ilb-midnight .landing-hero-grid {
-    grid-template-columns: minmax(0, 1.14fr) minmax(0, .86fr);
-    padding-block: clamp(34px, 5vw, 76px);
-}
-.ilb-midnight .landing-hero h1 { font-size: clamp(2.25rem, 4.1vw, 3.65rem); max-width: 19ch; }
-.ilb-midnight .landing-hero h1 span {
-    color: #93dcff;
-    background: linear-gradient(100deg, #7dd3fc 25%, #96a7ff 80%);
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-}
-.ilb-midnight .landing-lead { color: var(--ilb-muted); max-width: 47ch; }
-.hero-channel {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    margin-bottom: 14px;
-    padding: 4px 10px;
-    border: 1px solid #31577d;
-    border-radius: 999px;
-    background: #112746;
-    color: var(--ilb-accent);
-    font-size: .75rem;
-    font-weight: 650;
-}
-.hero-facts {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0;
-    margin: 24px 0 0;
-    max-width: 530px;
-    background: var(--ilb-card-gradient);
-    border: 1px solid var(--ilb-divider);
-    border-radius: 14px;
-}
-.hero-facts div { padding: 12px 13px; min-width: 0; }
-.hero-facts div + div { border-inline-start: 1px solid var(--ilb-divider); }
-.hero-facts dt { color: var(--ilb-muted); font-size: .75rem; }
-.hero-facts dd {
-    margin: 3px 0 0;
-    color: var(--ilb-text);
-    font-size: clamp(.875rem, 1.4vw, 1.125rem);
-    font-weight: 750;
-    font-variant-numeric: tabular-nums;
-    overflow-wrap: anywhere;
-}
-.hero-profile {
-    padding: 14px;
-    border: 1px solid #386187;
-    border-radius: 21px;
-    margin: 0;
-    min-width: 0;
-    background: var(--ilb-card-gradient);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / .07), 0 18px 42px rgb(1 7 21 / .58);
-}
-.hero-profile-heading { display: flex; gap: 10px; align-items: center; padding-bottom: 12px; }
-.hero-profile-heading > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.hero-profile-heading small { display: block; color: var(--ilb-muted); }
-.hero-profile-avatar {
-    width: 43px;
-    height: 43px;
-    flex: 0 0 43px;
-    display: grid;
-    place-items: center;
-    border: 1px solid #539bc3;
-    border-radius: 50%;
-    color: var(--ilb-accent);
-    background: #152c4d;
-}
-.hero-profile-heading .icon-button { color: var(--ilb-accent); background: var(--ilb-panel-raised); min-height: 40px; }
-.hero-profile .landing-art { border-radius: 12px; box-shadow: none; background: var(--ilb-field); }
-.hero-profile .landing-art img { aspect-ratio: 1.68; }
-.hero-profile .landing-art-custom img { aspect-ratio: auto; height: auto; max-height: 315px; }
-.hero-profile-topics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-top: 10px; }
-.hero-profile-topics span {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 6px;
-    padding: 9px 4px;
-    border: 1px solid var(--ilb-divider);
-    border-radius: 8px;
-    background: var(--ilb-field);
-    font-size: .75rem;
-}
-.hero-profile-topics .icon { color: var(--ilb-accent); }
-
 .ilb-midnight .landing-section { border-color: var(--ilb-divider); }
 .ilb-midnight .pricing-section { padding-bottom: 24px; }
 .ilb-midnight .launch-section-heading {
@@ -226,15 +131,10 @@
     .ilb-midnight .help-card strong { font-size: .875rem; }
     .ilb-midnight .reading-content > .preline { font-size: .875rem; }
     .ilb-midnight .nav { min-height: 58px; }
-    .ilb-midnight .landing-hero-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-    .ilb-midnight .landing-hero h1 { font-size: clamp(1.625rem, 6.5vw, 2.125rem); }
     .ilb-midnight .community-grid, .ilb-midnight .landing-process { grid-template-columns: minmax(0, 1fr); }
     .ilb-midnight .landing-process li { grid-template-columns: auto minmax(0, 1fr); }
-    .hero-facts div { padding-inline: 8px; }
-    .hero-facts { margin-top: 16px; }
 }
 
-.ilb-midnight .landing-social { padding-block: clamp(24px, 4vw, 44px); }
 .publication-features {
     list-style: none;
     margin: 12px 0 0;
