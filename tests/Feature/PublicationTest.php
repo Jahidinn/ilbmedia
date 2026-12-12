@@ -1,0 +1,200 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Pages\Orders;
+use App\Models\Order;
+use App\Models\Package;
+use App\Models\Role;
+use App\Models\User;
+use App\Services\Media;
+use App\Services\Workflow;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class PublicationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed();
+        Queue::fake();
+        Storage::fake('local');
+        $this->freezeTime();
+    }
+
+    public function test_free_verification_revision_and_publication_with_private_insight(): void
+    {
+        $package = Package::where('slug', 'free')->sole();
+        $package->update(['additional_insight_hours' => [168]]);
+        $order = $this->apply('free', [
+            'instagram_username' => 'event.example', 'instagram_url' => 'https://www.instagram.com/event.example/', 'follow_confirmed' => true,
+        ]);
+        $item = $order->items()->sole();
+        $slot = $item->publications()->sole();
+        $draft = route('orders.draft', [$order, $item]);
+        $upload = route('orders.upload', [$order, $item]);
+        $this->postJson($draft, ['caption' => 'Sebelum disetujui'])->assertForbidden();
+        $user = User::factory()->create(['role_id' => Role::where('name', 'Operasional')->value('id')]);
+        $this->actingAs($user);
+        $flow = app(Workflow::class);
+        $flow->verify($item, true, null);
+        $this->postJson($draft, ['caption' => 'Caption event'])->assertOk();
+        $this->postJson($upload, ['files' => [UploadedFile::fake()->image('a.png'), UploadedFile::fake()->image('b.png')]])->assertUnprocessable();
+        $this->postJson($upload, ['files' => [UploadedFile::fake()->image('besar.png')->size(11000)]])->assertUnprocessable();
+        $this->postJson($upload, ['files' => [UploadedFile::fake()->image('a.png', 20, 20)]])->assertOk()->assertJsonCount(1, 'files');
+        $file = $item->files()->sole();
+        Storage::disk('local')->assertExists([$file->path, $file->preview_path]);
+        $this->get(route('orders.file', [$order, $file, 'preview' => 1]))->assertOk()->assertHeader('content-type', 'image/webp');
+        $this->get(route('orders.zip', [$order, $item]))->assertOk()->assertHeader('content-type', 'application/zip');
+        $stale = route('orders.slot.check', [$order, $item, $slot]);
+        $this->postJson($stale, ['date' => now()->subDay()->format('Y-m-d'), 'time' => '09:00'])->assertUnprocessable();
+        $schedule = ['date' => now(config('ilb.timezone'))->addDays(3)->toDateString(), 'time' => '09:00'];
+        $this->postJson($stale, $schedule)->assertOk();
+        $this->postJson(route('orders.slot.save', [$order, $item, $slot]), $schedule)->assertOk();
+        $this->postJson(route('orders.submit', [$order, $item]))->assertOk()->assertJsonStructure(['message', 'html']);
+        $flow->review($item, false, 'Perbaiki caption');
+        $this->postJson($draft, ['caption' => 'Caption baru'])->assertOk();
+        $this->postJson(route('orders.submit', [$order, $item]))->assertOk();
+        $flow->review($item, true, null);
+        $flow->schedule($slot, $schedule, true);
+        $flow->publish($slot, 'https://www.instagram.com/p/event_123/', null);
+        $deadline = $slot->insightDeadlines()->sole();
+        $this->assertSame(168, $deadline->offset_hours);
+        $this->assertEquals(now()->addHours(168)->startOfSecond(), $deadline->due_at);
+        $this->assertSame('published', $item->refresh()->status);
+        $this->assertThrows(fn () => app(Media::class)->insight($slot, [
+            'captured_on' => today()->toDateString(), 'metrics' => ['views' => 42], 'release' => true,
+        ]), ValidationException::class, 'Unggah minimal satu screenshot insight.');
+        app(Media::class)->insight($slot, ['captured_on' => today()->toDateString(), 'files' => [UploadedFile::fake()->image('insight.png', 20, 20)], 'release' => false]);
+        $insight = $slot->insights()->sole();
+        $this->get(route('orders.file', [$order, $insight->files()->sole()]))->assertNotFound();
+        app(Media::class)->release($insight);
+        $this->get(route('orders.file', [$order, $insight->files()->sole()]))->assertOk();
+        $this->assertSame('published', $item->refresh()->status);
+        $this->assertNull($deadline->refresh()->released_at);
+        app(Media::class)->insight($slot, [
+            'captured_on' => today()->toDateString(), 'deadline' => $deadline->id, 'files' => [UploadedFile::fake()->image('insight-week.png', 20, 20)], 'release' => false,
+        ]);
+        $this->assertSame('published', $item->refresh()->status);
+        $report = $deadline->report()->sole();
+        $screenshot = $report->files()->sole();
+        $this->get(route('orders.file', [$order, $screenshot]))->assertNotFound();
+        app(Media::class)->release($report);
+        $this->get(route('orders.file', [$order, $screenshot]))->assertOk();
+        $this->assertNotNull($deadline->refresh()->released_at);
+        $this->assertSame('completed', $item->refresh()->status);
+        $this->assertSame('completed', $order->refresh()->status);
+        $this->flushSession();
+        $this->getJson(route('orders.show', $order))->assertNotFound();
+        $this->get(route('orders.file', [$order, $file]))->assertNotFound();
+        $this->get(route('admin.file', $file))->assertOk();
+    }
+
+    public function test_evenverse_requires_exact_host_and_denial_blocks_materials(): void
+    {
+        $package = Package::where('slug', 'kolaborasi')->sole();
+        $package->update(['is_active' => true]);
+        $key = (string) Str::uuid();
+        $data = $this->fields($key, $package);
+        $this->withSession(['checkout_key' => $key])->postJson('/checkout', $data + ['evenverse_url' => 'https://evenverse.id.example.com/event'])->assertUnprocessable();
+        $this->postJson('/checkout', $data + ['evenverse_url' => 'https://evenverse.id/event/lomba'])->assertOk();
+        $order = Order::sole();
+        $item = $order->items()->sole();
+        app(Workflow::class)->verify($item, false, 'Event tidak memenuhi syarat.');
+        $this->postJson(route('orders.draft', [$order, $item]), ['caption' => 'Tertutup'])->assertForbidden();
+    }
+
+    public function test_cross_order_item_access_and_unpaid_upload_are_denied(): void
+    {
+        $first = $this->apply('free', [
+            'instagram_username' => 'event.a', 'instagram_url' => 'https://instagram.com/event.a/', 'follow_confirmed' => true,
+        ]);
+        $key = (string) Str::uuid();
+        $package = Package::where('slug', 'basic')->sole();
+        $package->update(['is_active' => true]);
+        $this->withSession(['checkout_key' => $key])->postJson('/checkout', [
+            'type' => 'paid', 'checkout_key' => $key, 'name' => 'Pelanggan Dua', 'email' => 'other@example.test', 'whatsapp' => '081234555678', 'terms' => true,
+            'cart' => [['package_id' => $package->id, 'quantity' => 1, 'event_name' => 'Event B']],
+        ])->assertOk();
+        $other = Order::latest('id')->first();
+        $this->postJson(route('orders.draft', [$first, $other->items()->sole()]), ['caption' => 'Isolasi'])->assertNotFound();
+        $this->postJson(route('orders.upload', [$other, $other->items()->sole()]), ['files' => [UploadedFile::fake()->image('a.png')]])->assertForbidden();
+    }
+
+    public function test_admin_pages_enforce_role_and_render_tables(): void
+    {
+        $finance = User::factory()->create(['role_id' => Role::where('name', 'Finance')->value('id')]);
+        $this->actingAs($finance)->get('/admin/posting-center')->assertForbidden();
+        $this->get('/admin/invoices')->assertOk();
+        $this->get('/admin/secure/reports.csv')->assertOk();
+        $admin = User::factory()->create(['role_id' => Role::where('name', 'Super Admin')->value('id')]);
+        $this->actingAs($admin);
+        foreach (['', '/orders', '/posting-center', '/insight-center', '/kalender', '/pengaturan', '/packages', '/laporan', '/roles', '/administrators', '/vouchers', '/promotions', '/content', '/invoices', '/transaksi'] as $path) {
+            $this->get('/admin'.$path)->assertOk();
+        }
+        $this->apply('free', [
+            'instagram_username' => 'event.a', 'instagram_url' => 'https://instagram.com/event.a/', 'follow_confirmed' => true,
+        ]);
+        $item = Order::sole()->items()->sole();
+        Livewire::test(Orders::class)->assertCanSeeTableRecords([$item]);
+    }
+
+    public function test_each_publication_can_use_a_different_caption_and_poster_from_the_package_quota(): void
+    {
+        Package::where('slug', 'free')->update(['publication_count' => 2, 'max_posters' => 2]);
+        $order = $this->apply('free', [
+            'instagram_username' => 'event.example', 'instagram_url' => 'https://www.instagram.com/event.example/', 'follow_confirmed' => true,
+        ]);
+        $item = $order->items()->sole();
+        [$first, $second] = $item->publications()->get()->all();
+        $flow = app(Workflow::class);
+        $flow->verify($item, true, null);
+        $this->postJson(route('orders.upload', [$order, $item]), [
+            'files' => [UploadedFile::fake()->image('a.png'), UploadedFile::fake()->image('b.png')],
+        ])->assertOk();
+        [$a, $b] = $item->files()->pluck('id')->all();
+        $route = fn ($slot) => route('orders.slot.materials', [$order, $item, $slot]);
+        $this->postJson($route($first), ['poster_mode' => 'select', 'poster_ids' => [$b + 1]])->assertUnprocessable();
+        $this->postJson($route($first), [
+            'caption_override' => 'Caption pertama', 'poster_mode' => 'select', 'poster_ids' => [$a], 'participant_handle' => '@Tim.Event',
+        ])->assertOk();
+        $this->postJson(route('orders.submit', [$order, $item]))->assertUnprocessable();
+        $this->postJson($route($second), [
+            'caption_override' => 'Caption kedua', 'poster_mode' => 'select', 'poster_ids' => [$b],
+        ])->assertOk();
+        $this->postJson(route('orders.submit', [$order, $item]))->assertOk();
+        $this->assertSame([$a], $first->refresh()->postersForPosting()->modelKeys());
+        $this->assertSame([$b], $second->refresh()->postersForPosting()->modelKeys());
+        $this->assertSame('Caption kedua', $second->captionForPosting());
+        $this->postJson($route($second), ['poster_mode' => 'all'])->assertForbidden();
+        $flow->review($item, true, null);
+        $flow->schedule($first, ['date' => now(config('ilb.timezone'))->addDays(3)->toDateString(), 'time' => '09:00'], true);
+        $flow->publish($first, 'https://www.instagram.com/p/event_123/', null);
+        $flow->markParticipantTagged($first, true);
+        $this->get(route('orders.show', $order))->assertOk()->assertSee('@tim.event')->assertSee('Sudah ditag');
+    }
+
+    private function apply(string $slug, array $evidence): Order
+    {
+        $package = Package::where('slug', $slug)->sole();
+        $package->update(['is_active' => true, 'includes_insight' => true, 'allow_schedule_request' => true]);
+        $key = (string) Str::uuid();
+        $this->withSession(['checkout_key' => $key])->postJson('/checkout', $this->fields($key, $package) + $evidence)->assertOk();
+
+        return Order::latest('id')->firstOrFail();
+    }
+
+    private function fields(string $key, Package $package): array
+    {
+        return ['checkout_key' => $key, 'type' => $package->type, 'package_id' => $package->id, 'name' => 'Tim Event', 'email' => 'customer@example.test', 'whatsapp' => '081234567890', 'event_name' => 'Event', 'terms' => true];
+    }
+}
