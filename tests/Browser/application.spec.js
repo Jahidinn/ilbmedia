@@ -30,6 +30,8 @@ test('landing, menu, pencarian panduan dan layout responsif', async ({ page, isM
     }
     await capture(page, 'beranda', testInfo.project.name)
     const comparison = page.locator('#bandingkan')
+    await expect(comparison.getByRole('table')).toBeVisible()
+    await comparison.locator('summary').click()
     await expect(comparison.getByRole('table')).toBeHidden()
     await comparison.locator('summary').click()
     await expect(comparison.getByRole('columnheader', { name: 'Basic' })).toBeVisible()

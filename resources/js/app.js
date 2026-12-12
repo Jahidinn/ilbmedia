@@ -2,6 +2,22 @@ import Alpine from 'alpinejs'
 import { animateIn, revealOnScroll } from './motion'
 
 window.Alpine = Alpine
+Alpine.data('clientStrip', () => ({
+    previous: false,
+    next: false,
+    init() {
+        this.$nextTick(() => this.update())
+    },
+    update() {
+        const list = this.$refs.logos
+        this.previous = list.scrollLeft > 1
+        this.next = list.scrollLeft + list.clientWidth < list.scrollWidth - 1
+    },
+    move(direction) {
+        const list = this.$refs.logos
+        list.scrollBy({ left: direction * list.clientWidth * 0.85 })
+    },
+}))
 Alpine.start()
 
 revealOnScroll(document)

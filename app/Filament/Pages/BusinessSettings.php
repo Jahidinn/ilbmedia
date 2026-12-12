@@ -10,6 +10,7 @@ use App\Services\Settings;
 use BackedEnum;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
@@ -50,7 +51,11 @@ class BusinessSettings extends Page
 
     public function mount(): void
     {
-        $this->form->fill(collect($this->groups())->mapWithKeys(fn ($key) => [$key => Settings::get($key)])->all());
+        $data = collect($this->groups())->mapWithKeys(fn ($key) => [$key => Settings::get($key)])->all();
+        if (isset($data['landing'])) {
+            $data['landing'] += Settings::LANDING_DEFAULTS;
+        }
+        $this->form->fill($data);
     }
 
     public function form(Schema $schema): Schema
@@ -69,6 +74,17 @@ class BusinessSettings extends Page
                     Textarea::make('landing.description')->label('Deskripsi utama')->maxLength(260)->required()->columnSpanFull(),
                     Fields::image('landing.hero_image', 'Poster utama'),
                     Fields::text('landing.hero_alt', 'Teks alternatif poster utama', 170),
+                    Fields::text('landing.followers', 'Pengikut Instagram', 20)->required(),
+                    Fields::text('landing.visits', 'Kunjungan profil (30 hari)', 20)->required(),
+                    Fields::text('landing.viewers', 'Penonton Instagram (30 hari)', 20)->required(),
+                    Repeater::make('landing.clients')->label('Logo klien')
+                        ->helperText('Urutkan logo dengan menyeret item. Kosongkan daftar untuk menyembunyikan bagian ini.')
+                        ->schema([
+                            Fields::text('name', 'Nama klien', 120)->required(),
+                            Fields::image('logo', 'Logo klien', 'clients')->required(),
+                        ])->columns(2)->defaultItems(0)->collapsible()
+                        ->itemLabel(fn (array $state): ?string => $state['name'] ?? null)
+                        ->addActionLabel('Tambah klien')->columnSpanFull(),
                     Select::make('landing.sections')->label('Bagian landing page dalam urutan tampil')->multiple()->reorderable()->options([
                         'proof' => 'Data aktual', 'steps' => 'Cara kerja', 'packages' => 'Paket berbayar', 'community' => 'Free dan Kolaborasi', 'compare' => 'Perbandingan', 'showcase' => 'Showcase', 'faq' => 'FAQ', 'contact' => 'Kontak',
                     ])->columnSpanFull(),

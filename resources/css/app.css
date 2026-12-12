@@ -60,9 +60,9 @@
 .brand-tile { display: grid; place-items: center; width: 32px; height: 32px; background: var(--ilb-shell); color: var(--ilb-action); border-radius: 9px; letter-spacing: -.06em; font-size: 16px; }
 .brand-logo { max-height: 46px; max-width: 150px; }
 .desktop-nav, .nav-actions { display: flex; align-items: center; gap: clamp(12px, 2vw, 28px); }
-.desktop-nav a, .track-link { display: inline-flex; align-items: center; min-height: 40px; padding-inline: 9px; border-radius: 8px; color: var(--navy-hover); white-space: nowrap; font-size: .75rem; font-weight: 600; transition: background-color 160ms ease, color 160ms ease; }
-.desktop-nav a:hover, .track-link:hover { background: var(--soft); }
-.desktop-nav a[aria-current], .track-link[aria-current] { color: var(--ink); background: var(--soft); }
+.desktop-nav a { display: inline-flex; align-items: center; min-height: 40px; padding-inline: 9px; border-radius: 8px; color: var(--navy-hover); white-space: nowrap; font-size: .75rem; font-weight: 600; transition: background-color 160ms ease, color 160ms ease; }
+.desktop-nav a:hover { background: var(--soft); }
+.desktop-nav a[aria-current] { color: var(--ink); background: var(--soft); }
 .nav-actions { gap: 12px; }
 .nav-cta { min-height: 42px; padding-inline: 16px; border-radius: 8px; }
 .mobile-menu, .mobile-drawer { display: none !important; }
@@ -352,7 +352,7 @@ dialog img:not(.zoomed) { cursor: zoom-in; }
 .skip-link { position: absolute; inset: 3px auto auto 3px; z-index: 30; padding: 8px; background: var(--ilb-action); color: var(--ilb-shell); transform: translateY(-140%); }
 .skip-link:focus { transform: translateY(0); }
 @media (max-width: 1023px) {
-    .desktop-nav, .track-link, .nav-cta { display: none; }
+    .desktop-nav, .nav-cta { display: none; }
     .mobile-menu { display: inline-flex !important; }
 
     .mobile-drawer[open] {
@@ -384,7 +384,7 @@ dialog img:not(.zoomed) { cursor: zoom-in; }
 }
 @media (min-width: 761px) and (max-width: 1000px) {
     .desktop-nav, .nav-actions { gap: 6px; }
-    .desktop-nav a, .track-link { padding-inline: 5px; font-size: .6875rem; }
+    .desktop-nav a { padding-inline: 5px; font-size: .6875rem; }
     .nav-cta { min-height: 38px; padding-inline: 10px; font-size: .6875rem; }
 }
 @media (max-width: 660px) {

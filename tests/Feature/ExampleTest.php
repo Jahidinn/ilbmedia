@@ -47,9 +47,37 @@ class ExampleTest extends TestCase
         self::assertLessThan(strpos($html, 'id="paket"'), strpos($html, 'id="contoh-posting"'));
     }
 
+    public function test_home_highlights_free_packages_and_uses_dashboard_reach_and_clients(): void
+    {
+        $this->seed(\Database\Seeders\DemoSeeder::class);
+        $this->get('/')->assertOk()->assertSeeTextInOrder([
+            'Mulai dari gratis', 'Akses insight kapan pun', 'Mudah melacak publikasi', 'Transaksi aman',
+            '490K', '7 juta', '100K',
+            'Paket Media Partner', 'Media Partner Free', 'Kolaborasi Evenverse', 'Paid Promote', 'Bandingkan paket publikasi',
+        ]);
+        $landing = Setting::where('key', 'landing')->firstOrFail();
+        $landing->update(['value' => [
+            'followers' => '505K', 'clients' => [
+                ['name' => 'Klien A', 'logo' => 'clients/a.png'],
+                ['name' => 'Klien B', 'logo' => 'clients/b.webp'],
+            ],
+        ] + $landing->value]);
+        $this->get('/')->assertOk()->assertSeeTextInOrder([
+                '505K', 'Lihat publikasi terbaru', 'Follow di Instagram', 'Ajukan Free', 'Ajukan Kolaborasi',
+                'Dari pesan sampai tayang', 'Klien kami', 'Pertanyaan umum',
+            ])
+            ->assertDontSee('publication-features')
+            ->assertSeeInOrder(['storage/clients/a.png', 'alt="Klien A"', 'storage/clients/b.webp', 'alt="Klien B"'], false);
+        $landing->update(['value' => ['clients' => []] + $landing->value]);
+        $this->get('/')->assertOk()->assertDontSee('Klien kami')->assertSee('Kolaborasi Evenverse');
+    }
+
     public function test_shared_navigation_marks_current_customer_section(): void
     {
         $this->seed();
+        $this->get('/')->assertOk()
+            ->assertSee('class="button primary nav-cta" href="'.route('track').'"', false)
+            ->assertDontSee('class="track-link"', false);
         $this->get('/packages')->assertOk()->assertSee('aria-current="page" >Paket</a>', false);
         $this->get('/track')->assertOk()->assertSee('aria-current="page" >Cek status publikasi</a>', false);
         $cart = $this->get('/cart')->assertOk();

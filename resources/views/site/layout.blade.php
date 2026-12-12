@@ -48,9 +48,8 @@
             <a href="{{ route('help') }}" @if(request()->routeIs('help*')) aria-current="page" @endif>Panduan</a>
         </nav>
         <div class="nav-actions">
-            <a class="track-link" href="{{ $ordersUrl }}" @if($activeOrders) aria-current="page" @endif>{{ $ordersLabel }}</a>
             <a class="cart-link" href="{{ route('cart') }}" aria-label="Keranjang" @if($activeCart) aria-current="page" @endif><x-ilb-icon name="shopping-bag"/><span data-cart-count hidden>0</span></a>
-            <a class="button primary nav-cta" href="{{ route('packages') }}">Pilih paket <x-ilb-icon name="arrow-right" :size="16"/></a>
+            <a class="button primary nav-cta" href="{{ $ordersUrl }}" @if($activeOrders) aria-current="page" @endif>{{ $customerSignedIn ? $ordersLabel : 'Cek status' }} <x-ilb-icon name="arrow-right" :size="16"/></a>
             <button class="icon-button mobile-menu" type="button" x-ref="mobileMenuButton" @click="$refs.mobileDrawer.showModal(); menu = true" :aria-expanded="menu" aria-controls="mobile-drawer" aria-label="Menu navigasi"><x-ilb-icon name="menu"/></button>
         </div>
     </div>

@@ -1,17 +1,29 @@
 @extends('site.layout')
 @php
-    $landing = \App\Services\Settings::get('landing');
+    $landing = \App\Services\Settings::get('landing') + \App\Services\Settings::LANDING_DEFAULTS;
     $contact = \App\Services\Settings::get('contact');
-    $defaultSections = ['showcase', 'packages', 'compare', 'community', 'steps', 'proof', 'faq', 'contact'];
+    $defaultSections = ['proof', 'showcase', 'community', 'packages', 'compare', 'steps', 'faq', 'contact'];
     $blocks = $landing['sections'] ?? $defaultSections;
     if (in_array($blocks, [
         ['proof', 'steps', 'packages', 'community', 'compare', 'showcase', 'faq', 'contact'],
+        ['showcase', 'packages', 'compare', 'community', 'steps', 'proof', 'faq', 'contact'],
         ['packages', 'steps', 'showcase', 'compare', 'faq', 'proof', 'community', 'contact'],
         ['packages', 'compare', 'steps', 'showcase', 'proof', 'community', 'faq', 'contact'],
     ], true)) {
         $blocks = $defaultSections;
     }
-    $paid = $packages->where('type','paid');
+    $showCommunity = in_array('community', $blocks, true);
+    $showPaid = in_array('packages', $blocks, true);
+    if ($showCommunity) {
+        $blocks = array_values(array_unique(str_replace('community', 'packages', $blocks)));
+    }
+    if (!empty($landing['clients'])) {
+        $before = in_array('faq', $blocks, true) ? 'faq' : 'contact';
+        $position = array_search($before, $blocks, true);
+        array_splice($blocks, $position === false ? count($blocks) : $position, 0, ['clients']);
+    }
+    $paid = $packages->where('type', 'paid');
+    $hasFree = $showCommunity && $packages->contains('type', 'free');
     $defaultHeadline = 'Publikasikan eventmu di Instagram.';
     $headline = $landing['headline'] ?? null;
     $headline = !$headline || in_array($headline, [
@@ -22,7 +34,6 @@
     ], true)
         ? $defaultHeadline : $headline;
     $instagramHandle = ltrim($contact['instagram'] ?? 'info.lomba.beasiswa', '@') ?: 'info.lomba.beasiswa';
-    $prices = $paid->map(fn ($package) => $package->price - ($previews[$package->id]['promo'] ?? 0));
     $description = $landing['description'] ?? null;
     $description = !$description || in_array($description, [
         'Publikasikan lomba, beasiswa, dan event melalui jaringan media ILB Media.',
@@ -64,13 +75,6 @@
                         <x-ilb-icon name="instagram" :size="16"/> Buka Instagram
                     </a>
                 </div>
-                @if($prices->isNotEmpty())
-                    <dl class="hero-facts">
-                        <div><dt>Mulai dari</dt><dd>{{ \App\Services\Labels::rupiah($prices->min()) }}</dd></div>
-                        <div><dt>Paket berbayar</dt><dd>{{ $paid->count() }} pilihan</dd></div>
-                        <div><dt>Akses pesanan</dt><dd>Via email</dd></div>
-                    </dl>
-                @endif
             </div>
             <figure class="hero-profile" data-home-hero-art>
                 <figcaption class="hero-profile-heading">
@@ -89,6 +93,13 @@
                     <span><x-ilb-icon name="calendar-days" :size="17"/> Event</span>
                 </div>
             </figure>
+            <ul class="hero-facts" aria-label="Keunggulan layanan">
+                <li><x-ilb-icon name="gift"/>{{ $hasFree ? 'Mulai dari gratis' : 'Pilihan paket fleksibel' }}</li>
+                <li><x-ilb-icon name="chart-no-axes-combined"/>Akses insight kapan pun*</li>
+                <li><x-ilb-icon name="route"/>Mudah melacak publikasi</li>
+                <li><x-ilb-icon name="shield-check"/>Transaksi aman</li>
+            </ul>
+            <small class="hero-note">*Untuk paket dengan insight, setelah laporan tersedia.</small>
         </div>
     </section>
     @php($showcaseRendered = false)
