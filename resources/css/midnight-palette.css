@@ -1,0 +1,29 @@
+:root:is(.ilb-midnight, .dark) {
+    color-scheme: dark;
+    --ilb-shell: #040914;
+    --ilb-shell-panel: #0b162c;
+    --ilb-shell-raised: #112240;
+    --ilb-shell-edge: #294361;
+    --ilb-shell-text: #f3f7ff;
+    --ilb-canvas: #070e1f;
+    --ilb-panel: #0b162c;
+    --ilb-panel-raised: #112240;
+    --ilb-field: #070f22;
+    --ilb-divider: #213552;
+    --ilb-edge: #304967;
+    --ilb-text: #f3f7ff;
+    --ilb-muted: #b0bfd4;
+    --ilb-accent: #7dd3fc;
+    --ilb-action: #93dcff;
+    --ilb-action-hover: #c0ecff;
+    --ilb-mint: #123630;
+    --ilb-mint-edge: #276355;
+    --ilb-mint-ink: #9debd3;
+    --ilb-glass-radius: 18px;
+    --ilb-glass-shadow: 0 16px 35px rgb(0 4 14 / .22);
+    --ilb-card-gradient: linear-gradient(145deg, #112240, #0b162c 76%);
+    --ilb-cta-gradient: linear-gradient(115deg, #244fda, #087ba6);
+    --ilb-cta-hover: linear-gradient(115deg, #1e40af, #086886);
+    --ilb-dark-grid: linear-gradient(rgb(150 183 227 / .045) 1px, transparent 1px),
+        linear-gradient(90deg, rgb(150 183 227 / .045) 1px, transparent 1px);
+}

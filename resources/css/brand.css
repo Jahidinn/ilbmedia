@@ -1,0 +1,38 @@
+@theme static {
+    --color-ilb-navy: #132745;
+    --color-ilb-deep: #101f38;
+    --color-ilb-sky: #a7caff;
+    --color-ilb-blue: #28528b;
+    --color-ilb-paper: #f7f9fc;
+    --color-ilb-soft: #edf3fa;
+    --color-ilb-ink: #172c47;
+    --color-ilb-muted: #4e6375;
+    --color-ilb-line: #dce6ef;
+}
+
+:root {
+    --ilb-shell: #101f38;
+    --ilb-shell-panel: #1c3354;
+    --ilb-shell-raised: #253e60;
+    --ilb-shell-edge: #4b6485;
+    --ilb-shell-text: #eef4ff;
+    --ilb-canvas: var(--color-ilb-paper);
+    --ilb-panel: #fff;
+    --ilb-panel-raised: var(--color-ilb-soft);
+    --ilb-field: #f8fbff;
+    --ilb-divider: var(--color-ilb-line);
+    --ilb-edge: #cbd9e7;
+    --ilb-text: var(--color-ilb-ink);
+    --ilb-muted: var(--color-ilb-muted);
+    --ilb-accent: var(--color-ilb-blue);
+    --ilb-action: #d9e8ff;
+    --ilb-action-hover: #f1f6ff;
+    --ilb-mint: #def5eb;
+    --ilb-mint-edge: #b9dfd0;
+    --ilb-mint-ink: #205d4b;
+    --ilb-glass: var(--ilb-panel);
+    --ilb-glass-border: var(--ilb-edge);
+    --ilb-glass-shadow: 0 6px 22px rgb(19 39 69 / .065);
+    --ilb-glass-radius: 14px;
+    --ilb-page-gradient: var(--ilb-canvas);
+}
