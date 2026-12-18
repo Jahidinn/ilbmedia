@@ -1,5 +1,8 @@
+@if($publication->collaborators)
+    <p>Kolaborator {{ '@'.implode(', @', $publication->collaborators) }} · {{ $publication->collaborators_sent ? 'Undangan dikirim' : 'Menunggu undangan' }}</p>
+@endif
 @if($publication->participant_handle)
-    <p>Tag Instagram {{ '@'.$publication->participant_handle }} · {{ $publication->participant_tagged ? 'Sudah ditag' : 'Menunggu konfirmasi' }}</p>
+    <p>Tag Instagram {{ '@'.implode(', @', $publication->tags()) }} · {{ $publication->participant_tagged ? 'Sudah ditag' : 'Menunggu konfirmasi' }}</p>
 @endif
 @if($multiple)
     @php($publication->setRelation('item', $item))
@@ -11,28 +14,26 @@
             @csrf
             <input type="hidden" name="poster_mode" value="gallery">
             @if($separate)
-                <label>Caption konten {{ $publication->sequence }}
+                <label data-single-caption @if($publication->multiple_captions) hidden @endif>Caption konten {{ $publication->sequence }}
                     <textarea name="caption_override" maxlength="2200" rows="4" placeholder="Tulis caption untuk konten ini">{{ $publication->captionForPosting() }}</textarea>
                     <small><span data-caption-count>{{ mb_strlen($publication->captionForPosting() ?? '') }}</span>/2200</small>
                 </label>
             @endif
-            <label>Username Instagram yang ingin ditag <small>(opsional)</small>
-                <input name="participant_handle" maxlength="31" value="{{ $publication->participant_handle }}" placeholder="@namaakun">
-            </label>
+            @include('orders.accounts')
             <div class="form-feedback" aria-live="polite"></div>
             <button class="button outline">{{ $separate ? 'Simpan konten '.$publication->sequence : 'Simpan tag' }}</button>
         </form>
-    @elseif($separate)
+    @elseif($separate && ! $publication->multiple_captions)
         <p class="preline caption">{{ $publication->captionForPosting() }}</p>
     @endif
 @elseif($workflow->canEdit($item))
     <details class="slot-materials">
         <summary>Atur materi dan tag untuk posting ini</summary>
-        <form class="form" action="{{ route('orders.slot.materials', [$order, $item, $publication]) }}" method="post" data-async data-slot-materials
+        <form class="form" action="{{ route('orders.slot.materials', [$order, $item, $publication]) }}" method="post" data-async data-slot-materials data-content-draft
             x-data="{ posterMode: @js($publication->poster_ids === null ? 'all' : 'select') }">
             @csrf
             <fieldset data-slot-specific>
-            <label>Caption khusus <small>(kosongkan untuk memakai caption utama)</small>
+            <label data-caption-override @if($publication->multiple_captions) hidden @endif>Caption khusus <small>(kosongkan untuk memakai caption utama)</small>
                 <textarea name="caption_override" maxlength="2200" rows="3">{{ $publication->caption_override }}</textarea>
             </label>
             <label>Poster untuk posting ini
@@ -56,9 +57,7 @@
                 </div>
             </fieldset>
             </fieldset>
-            <label>Username Instagram yang ingin ditag <small>(opsional)</small>
-                <input name="participant_handle" maxlength="31" value="{{ $publication->participant_handle }}" placeholder="@namaakun">
-            </label>
+            @include('orders.accounts')
             <div class="form-feedback" aria-live="polite"></div>
             <button class="button outline">Simpan materi posting</button>
         </form>
@@ -66,7 +65,7 @@
 @elseif($publication->caption_override || $publication->poster_ids !== null)
     <details class="slot-materials">
         <summary>Lihat materi posting ini</summary>
-        @if($publication->caption_override)<p class="preline">{{ $publication->caption_override }}</p>@endif
+        @if(! $publication->multiple_captions && $publication->caption_override)<p class="preline">{{ $publication->caption_override }}</p>@endif
         <div class="poster-grid">
             @php($publication->setRelation('item', $item))
             @foreach($publication->postersForPosting() as $file)

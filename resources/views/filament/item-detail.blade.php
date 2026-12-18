@@ -1,6 +1,5 @@
 @php
-    $caption = isset($publication) ? $publication->captionForPosting() : ($item->separateContent() ? null : $item->caption);
-    $posters = isset($publication) ? $publication->postersForPosting() : ($item->separateContent() ? collect() : $item->activeFiles());
+    $slots = isset($publication) ? collect([$publication]) : $item->publications;
     $customer = $item->order->customer_snapshot;
     $whatsapp = 'https://wa.me/'.ltrim($customer['whatsapp'],'+').'?text='.rawurlencode('Halo, kami ingin membahas pesanan '.$item->order->code.' untuk '.$item->event_name.'.');
 @endphp
@@ -14,45 +13,54 @@
         @endforeach
     </div>@endif
     @foreach([$item->event_notes,$item->customer_notes,$item->review_notes] as $note)@if($note)<p class="whitespace-pre-wrap">{{ $note }}</p>@endif @endforeach
-    @if($caption)
-        <div x-data="{ copied:false }" class="space-y-2"><label class="font-semibold">Caption<textarea x-ref="caption" readonly class="block min-h-32 w-full rounded-md border admin-field p-3 text-base">{{ $caption }}</textarea></label>
-            <button class="min-h-11 font-semibold admin-link underline" type="button"
-                x-on:click="try { await navigator.clipboard.writeText($refs.caption.value); copied = true } catch (error) { $refs.caption.select(); copied = document.execCommand('copy') }">
-                <span x-text="copied ? 'Caption disalin' : 'Salin caption'"></span>
-            </button>
-        </div>
-    @endif
-    @if($posters->isNotEmpty())
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            @foreach($posters as $file)<div class="rounded-md border admin-divider p-2"><a href="{{ route('admin.file',[$file,'inline'=>1]) }}" target="_blank" rel="noopener"><img class="h-28 w-full object-contain" src="{{ route('admin.file',[$file,'preview'=>1]) }}" alt="Buka poster asli" loading="lazy"></a><a class="inline-flex min-h-11 items-center admin-link underline" href="{{ route('admin.file',$file) }}">Unduh asli</a></div>@endforeach
-        </div>
-        <a class="inline-flex min-h-11 items-center font-semibold admin-link underline" href="{{ route('admin.zip', isset($publication) ? [$item, 'publication' => $publication->id] : $item) }}">Unduh semua poster ZIP</a>
-    @endif
-    @unless(isset($publication))
-        @foreach($item->publications as $slot)
-            @if($item->separateContent() || $slot->participant_handle || ($item->publications->count() === 1 && $slot->caption_override))
-                @php($slot->setRelation('item', $item))
-                <details class="rounded-md border admin-divider p-3">
-                    <summary class="cursor-pointer font-semibold">Materi posting ke-{{ $slot->sequence }}</summary>
-                    @if($slot->participant_handle)<p>Tag Instagram {{ '@'.$slot->participant_handle }}</p>@endif
-                    <p class="whitespace-pre-wrap">{{ $slot->captionForPosting() }}</p>
-                    <a class="font-semibold underline" href="{{ route('admin.zip', [$item, 'publication' => $slot->id]) }}">Unduh ZIP konten {{ $slot->sequence }}</a>
-                    <ul>
-                        @foreach($slot->postersForPosting() as $file)
-                            <li><a class="inline-flex min-h-11 items-center underline" href="{{ route('admin.file', [$file, 'inline' => 1]) }}" target="_blank" rel="noopener">Lihat poster {{ $loop->iteration }}</a></li>
+    @foreach($slots as $slot)
+        @php($slot->setRelation('item', $item))
+        <section class="space-y-2 rounded-md border admin-divider p-3" wire:key="posting-{{ $slot->id }}">
+            <h3 class="font-semibold">Posting {{ $slot->sequence }} · {{ $slot->invited() ? 'Undangan pelanggan' : 'Posting ILB' }}</h3>
+            <p>Permintaan · {{ \App\Services\Labels::date($slot->requested_at) }} · Jadwal final · {{ \App\Services\Labels::date($slot->scheduled_at) }}</p>
+            @if($slot->request_notes)<p>{{ $slot->request_notes }}</p>@endif
+            @if($slot->admin_notes)<p>Catatan internal · {{ $slot->admin_notes }}</p>@endif
+            @if($slot->invited())
+                <p>{{ $slot->inviteLabel() }} · {{ $slot->invite_note }}</p>
+                @include('filament.copy-text', ['label' => 'Pengirim', 'text' => '@'.$slot->sender_handle])
+                <p>Tujuan {{ '@'.\App\Services\InstagramPublication::account() }}</p>
+                @if($slot->invite_url)<a class="admin-link underline" href="{{ $slot->invite_url }}" target="_blank" rel="noopener">Periksa postingan pelanggan</a>@endif
+            @else
+                @foreach($slot->tags() as $tag)
+                    @include('filament.copy-text', ['label' => $slot->participant_tagged ? 'Sudah ditag' : 'Tag Instagram', 'text' => '@'.$tag])
+                @endforeach
+                @foreach($slot->collaborators ?? [] as $partner)
+                    @include('filament.copy-text', ['label' => $slot->collaborators_sent ? 'Sudah diundang' : 'Undang kolaborator', 'text' => '@'.$partner])
+                @endforeach
+                @if(! $slot->usesSlides() && filled($slot->captionForPosting()))
+                    @include('filament.copy-text', ['label' => 'Caption', 'text' => $slot->captionForPosting()])
+                @endif
+                @php($posters = $slot->postersForPosting())
+                @if($posters->isNotEmpty())
+                    <div x-data="{ slide: 0 }" class="space-y-2">
+                        @foreach($posters as $file)
+                            <div x-show="slide === {{ $loop->index }}" class="space-y-2">
+                                <a href="{{ route('admin.file',[$file,'inline'=>1]) }}" target="_blank" rel="noopener">
+                                    <img class="h-56 w-full object-contain" src="{{ route('admin.file',[$file,'preview'=>1]) }}" alt="Poster {{ $loop->iteration }}" loading="lazy">
+                                </a>
+                                <a class="admin-link underline" href="{{ route('admin.file',$file) }}">Unduh asli</a>
+                                @if($slot->usesSlides())
+                                    @include('filament.copy-text', ['label' => 'Caption poster '.$loop->iteration, 'text' => $slot->slideCaptions()[$file->id] ?? ''])
+                                @endif
+                            </div>
                         @endforeach
-                    </ul>
-                </details>
+                        @if($posters->count() > 1)
+                            <div class="flex items-center justify-between">
+                                <button type="button" class="min-h-11 admin-link" x-on:click="slide--" x-bind:disabled="slide === 0">← Sebelumnya</button>
+                                <span><span x-text="slide + 1"></span> / {{ $posters->count() }}</span>
+                                <button type="button" class="min-h-11 admin-link" x-on:click="slide++" x-bind:disabled="slide === {{ $posters->count()-1 }}">Berikutnya →</button>
+                            </div>
+                        @endif
+                    </div>
+                    <a class="inline-flex min-h-11 items-center font-semibold admin-link underline" href="{{ route('admin.zip', [$item, 'publication' => $slot->id]) }}">Unduh semua poster ZIP</a>
+                @endif
             @endif
-        @endforeach
-    @endunless
-    @if(isset($publication))
-        @if($publication->participant_handle)
-            <p>Tag Instagram <a class="font-semibold underline" href="https://www.instagram.com/{{ $publication->participant_handle }}/" target="_blank" rel="noopener">{{ '@'.$publication->participant_handle }}</a>
-            · {{ $publication->participant_tagged ? 'Sudah ditag' : 'Menunggu konfirmasi' }}</p>
-        @endif
-        <div><p>Permintaan · {{ \App\Services\Labels::date($publication->requested_at) }}</p><p>Jadwal final · {{ \App\Services\Labels::date($publication->scheduled_at) }}</p>
-        @if($publication->admin_notes)<p>{{ $publication->admin_notes }}</p>@endif
-        <a class="inline-flex min-h-11 items-center admin-link underline" href="{{ $publication->instagram_url ?? 'https://www.instagram.com/info.lomba.beasiswa/' }}" target="_blank" rel="noopener">Buka Instagram</a></div>
-    @endif
+            @if($slot->instagram_url)<a class="admin-link underline" href="{{ $slot->instagram_url }}" target="_blank" rel="noopener">Buka Instagram</a>@endif
+        </section>
+    @endforeach
 </div>

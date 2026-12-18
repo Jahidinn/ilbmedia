@@ -24,13 +24,15 @@ class Media
     {
         abort_unless($this->workflow->canEdit($item), 403);
         $this->workflow->initializeContent($item);
+        abort_if($item->publications->every(fn ($slot) => $slot->invited()), 409);
         if ($item->publications->count() === 1) {
             abort_if($publication !== null, 409);
 
             return null;
         }
         abort_unless($item->separateContent() === ($publication !== null), 409);
-        $slot = $publication ? $item->publications->find($publication) : $item->publications->first();
+        $slot = $publication ? $item->publications->find($publication) : $item->sharedGallery();
+        abort_if($publication && $slot?->invited(), 409);
         abort_unless($slot && ! in_array($slot->status, ['published', 'cancelled'], true), 409);
 
         return $slot;
@@ -40,8 +42,8 @@ class Media
     {
         return $this->workflow->updateItem($item, function (OrderItem $fresh) use ($uploads, $publication) {
             $slot = $this->gallery($fresh, $publication);
-            $position = $fresh->files()->count();
-            $this->quota(($slot ? count($slot->poster_ids) : $position) + count($uploads), $fresh->package_snapshot['max_posters']);
+            $position = (int) $fresh->files()->max('position');
+            $this->quota(($slot ? count($slot->poster_ids) : $fresh->files()->count()) + count($uploads), $fresh->package_snapshot['max_posters']);
             $files = array_map(function ($upload) use ($fresh, &$position) {
                 return $this->store($fresh, $upload, ++$position);
             }, $uploads);
@@ -50,6 +52,30 @@ class Media
             }
 
             return $files;
+        });
+    }
+
+    public function replace(OrderItem $item, int $id, UploadedFile $upload, ?int $publication): void
+    {
+        $this->workflow->updateItem($item, function ($fresh) use ($id, $upload, $publication) {
+            $slot = $this->gallery($fresh, $publication);
+            $old = $fresh->files()->findOrFail($id);
+            $owner = $slot ?? $fresh->sharedGallery();
+            abort_if($slot && ! in_array($id, $slot->poster_ids, true), 404);
+            $new = $this->store($fresh, $upload, $old->position);
+            $captions = $owner->slide_captions ?? [];
+            if (array_key_exists($id, $captions)) {
+                $captions[$new->id] = $captions[$id];
+                unset($captions[$id]);
+            }
+            $owner->update([
+                'slide_captions' => $captions,
+                'poster_ids' => $owner->poster_ids === null ? null : array_map(fn ($key) => $key === $id ? $new->id : $key, $owner->poster_ids),
+            ]);
+            if (! $fresh->publications->contains(fn ($other) => in_array($id, $other->poster_ids ?? [], true))) {
+                $old->delete();
+            }
+            Audit::record('material.file_replaced', $fresh->order, ['old' => $id, 'new' => $new->id]);
         });
     }
 
@@ -62,11 +88,27 @@ class Media
                 abort_unless(in_array($file->id, $slot->poster_ids, true), 404);
                 $slot->update(['poster_ids' => array_values(array_diff($slot->poster_ids, [$file->id]))]);
             } else {
-                $single = $fresh->publications->first();
+                $single = $fresh->sharedGallery();
                 if ($single->poster_ids !== null) {
                     $single->update(['poster_ids' => array_values(array_diff($single->poster_ids, [$file->id]))]);
                 }
             }
+            $owner = $slot ?? $single;
+            $captions = $owner->slide_captions ?? [];
+            unset($captions[$file->id]);
+            $owner->slide_captions = $captions;
+            $remaining = $slot ? $slot->poster_ids : $fresh->files()->whereKeyNot($file->id)->pluck('id')->all();
+            if ($owner->multiple_captions && count($remaining) < 2) {
+                $owner->multiple_captions = false;
+                $caption = $captions[$remaining[0] ?? 0] ?? null;
+                if ($fresh->separateContent()) {
+                    $owner->caption_override = $caption;
+                } else {
+                    $fresh->update(['caption' => $caption]);
+                    $owner->caption_override = null;
+                }
+            }
+            $owner->save();
             if (! $fresh->publications->contains(fn ($other) => in_array($file->id, $other->poster_ids ?? [], true))) {
                 $poster->delete();
             }
@@ -86,6 +128,10 @@ class Media
 
                 return;
             }
+            $single = $fresh->sharedGallery();
+            if ($single->poster_ids !== null) {
+                $single->update(['poster_ids' => array_values(array_intersect($ids, $single->poster_ids))]);
+            }
             $files = $fresh->files()->get()->keyBy('id');
             foreach ($ids as $position => $id) {
                 $files[$id]->update(['position' => $position + 1]);
@@ -99,21 +145,32 @@ class Media
             abort_unless($this->workflow->canEdit($item) && $item->order_id === $source->order_id && $item->id !== $source->id, 403);
             $source = OrderItem::query()->findOrFail($source->id);
             abort_if($item->separateContent() || $source->separateContent(), 409, 'Gunakan mode satu konten untuk menyalin materi.');
+            $this->gallery($item, null);
+            $origin = $source->publications->first(fn ($slot) => ! $slot->invited());
+            abort_unless($origin, 409, 'Item undangan tidak memiliki materi untuk disalin.');
+            $origin->setRelation('item', $source);
             $files = $source->activeFiles();
+            $copies = [];
+            $captions = [];
+            $multiple = $origin->usesSlides();
+            abort_if($multiple && ! InstagramPublication::slidesEnabled(), 409, 'Caption per poster sedang dinonaktifkan.');
             $this->quota($files->count(), $item->package_snapshot['max_posters']);
             abort_if($item->files()->exists(), 409, 'Kosongkan poster pada item tujuan sebelum menyalin.');
-            foreach ($files as $file) {
+            foreach ($files->values() as $position => $file) {
                 $path = 'orders/'.$item->order_id.'/'.Str::uuid().'.'.pathinfo($file->path, PATHINFO_EXTENSION);
                 $preview = $file->preview_path ? $path.'.webp' : null;
                 if (! $this->disk()->copy($file->path, $path) || ($preview && ! $this->disk()->copy($file->preview_path, $preview))) {
                     throw new \RuntimeException('Salinan poster gagal dibuat.');
                 }
-                $item->files()->create(['path' => $path, 'preview_path' => $preview, 'name' => $file->name, 'position' => $file->position]);
+                $copy = $item->files()->create(['path' => $path, 'preview_path' => $preview, 'name' => $file->name, 'position' => $position + 1]);
+                $copies[] = $copy->id;
+                $captions[$copy->id] = $origin->slideCaptions()[$file->id] ?? null;
             }
-            if ($item->content_mode === 'shared') {
-                $item->publications->first()->update(['poster_ids' => $item->files()->pluck('id')->all()]);
-            }
-            $item->update(['caption' => $source->caption, 'customer_notes' => $source->customer_notes]);
+            $item->sharedGallery()->update([
+                'poster_ids' => $item->content_mode === 'shared' ? $copies : null,
+                'multiple_captions' => $multiple, 'slide_captions' => $captions, 'caption_override' => null,
+            ]);
+            $item->update(['caption' => $origin->captionForPosting(), 'customer_notes' => $source->customer_notes]);
             Audit::record('material.duplicated', $item->order, ['source' => $source->id, 'item' => $item->id]);
         });
     }

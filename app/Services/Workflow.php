@@ -67,9 +67,9 @@ class Workflow
         });
     }
 
-    public function submit(OrderItem $item): void
+    public function submit(OrderItem $item, bool $agreeInvite = false): void
     {
-        $this->updateItem($item, function (OrderItem $fresh) {
+        $this->updateItem($item, function (OrderItem $fresh) use ($agreeInvite) {
             abort_unless($this->canEdit($fresh), 403);
             $this->initializeContent($fresh);
             $slots = $fresh->publications;
@@ -79,6 +79,19 @@ class Workflow
             $fresh->load('files');
             foreach ($slots as $slot) {
                 $slot->setRelation('item', $fresh);
+                if ($slot->invited()) {
+                    if (! $agreeInvite) {
+                        throw ValidationException::withMessages(['agree_invite' => 'Konfirmasikan kesediaan mengirim undangan sesuai jadwal.']);
+                    }
+                    if (! $slot->sender_handle || ! $slot->requested_at || ! $slot->requested_at->isFuture()) {
+                        throw ValidationException::withMessages(['sender_handle' => "Lengkapi akun dan jadwal undangan ke-{$slot->sequence}."]);
+                    }
+
+                    continue;
+                }
+                if ($slot->usesSlides() && $slot->postersForPosting()->contains(fn ($file) => blank($slot->slideCaptions()[$file->id] ?? null))) {
+                    throw ValidationException::withMessages(['slides' => "Lengkapi caption setiap poster untuk posting ke-{$slot->sequence}."]);
+                }
                 if ($slot->postersForPosting()->count() > $fresh->package_snapshot['max_posters']) {
                     throw ValidationException::withMessages(['files' => "Kuota gambar posting ke-{$slot->sequence} terlampaui."]);
                 }
@@ -88,12 +101,18 @@ class Workflow
             }
             $fresh->update(['material_status' => 'under_review']);
             $submission = [
-                'caption' => $fresh->separateContent() ? null : $fresh->caption, 'notes' => $fresh->customer_notes,
+                'agree_invite' => $agreeInvite,
+                'caption' => $fresh->separateContent() || $slots->every(fn ($slot) => $slot->invited()) ? null : $fresh->caption, 'notes' => $fresh->customer_notes,
                 'file_ids' => $fresh->activeFiles()->modelKeys(),
                 'requests' => $slots->map(fn (Publication $slot) => [
                     'sequence' => $slot->sequence, 'requested_at' => $slot->requested_at, 'request_notes' => $slot->request_notes,
                     'caption' => $slot->captionForPosting(), 'file_ids' => $slot->postersForPosting()->modelKeys(),
-                    'participant_handle' => $slot->participant_handle,
+                    'posting_method' => $slot->posting_method,
+                    'participant_handle' => $slot->invited() ? null : $slot->participant_handle,
+                    'sender' => $slot->invited() ? $slot->sender_handle : null,
+                    'tags' => $slot->invited() ? [] : $slot->tags(),
+                    'collaborators' => $slot->invited() ? [] : $slot->collaborators,
+                    'slides' => $slot->usesSlides() ? array_intersect_key($slot->slideCaptions(), array_flip($slot->postersForPosting()->modelKeys())) : [],
                 ])->all(),
             ];
             $this->event($fresh, 'material.submitted', 'Materi diterima', context: $submission);
@@ -152,9 +171,21 @@ class Workflow
                 return;
             }
             if ($mode === 'shared') {
-                $fresh->caption = $slots->first()->caption_override;
+                $source = $slots->first(fn ($slot) => ! $slot->invited());
+                abort_unless($source, 409);
+                $fresh->shared_gallery_sequence = $source->sequence;
+                $fresh->caption = $source->caption_override;
             } else {
-                $slots->first()->update(['caption_override' => $fresh->caption]);
+                $source = $fresh->sharedGallery();
+                $source->update(['caption_override' => $fresh->caption]);
+                // A shared gallery may still be stored on a slot now using Invite.
+                // Seed an empty ILB slot without overwriting an existing draft.
+                if ($source->invited()) {
+                    $target = $slots->first(fn ($slot) => ! $slot->invited());
+                    if ($target && ! $target->poster_ids && blank($target->caption_override)) {
+                        $target->update($source->only(['poster_ids', 'caption_override', 'multiple_captions', 'slide_captions']));
+                    }
+                }
             }
             $fresh->update(['content_mode' => $mode]);
         });
@@ -166,11 +197,13 @@ class Workflow
             abort_unless($this->canEdit($fresh), 403);
             $slot = $fresh->publications()->lockForUpdate()->findOrFail($publication->id);
             abort_if(in_array($slot->status, ['published', 'cancelled'], true), 409);
+            abort_if($slot->invited(), 409);
+            $accounts = InstagramPublication::accounts($fresh, $data);
             if ($fresh->publications->count() > 1) {
                 $this->initializeContent($fresh);
                 abort_unless($data['poster_mode'] === 'gallery', 422);
                 abort_if(isset($data['caption_override']) && ! $fresh->separateContent(), 409);
-                $changes = ['participant_handle' => isset($data['participant_handle']) ? strtolower(ltrim($data['participant_handle'], '@')) : null];
+                $changes = $accounts;
                 if ($fresh->separateContent()) {
                     $changes['caption_override'] = $data['caption_override'] ?? null;
                 }
@@ -186,7 +219,7 @@ class Workflow
             $slot->update([
                 'caption_override' => $data['caption_override'] ?? null,
                 'poster_ids' => $ids,
-                'participant_handle' => isset($data['participant_handle']) ? strtolower(ltrim($data['participant_handle'], '@')) : null,
+                ...$accounts,
             ]);
         });
     }
@@ -195,7 +228,7 @@ class Workflow
     {
         $this->updateItem($publication->item, function (OrderItem $item) use ($publication, $tagged) {
             $slot = $item->publications()->lockForUpdate()->findOrFail($publication->id);
-            abort_unless($slot->status === 'published' && $slot->participant_handle, 409);
+            abort_unless($this->canAccessMaterials($item) && ! $slot->invited() && $slot->status === 'published' && $slot->participant_handle, 409);
             if ($slot->participant_tagged !== $tagged) {
                 $slot->update(['participant_tagged' => $tagged]);
                 Audit::record('publication.participant_tag_updated', $item->order, ['publication' => $slot->id, 'tagged' => $tagged]);
@@ -208,7 +241,7 @@ class Workflow
         $this->updateItem($publication->item, function (OrderItem $item) use ($publication, $data, $confirmed) {
             $slot = $item->publications()->whereKey($publication->id)->lockForUpdate()->firstOrFail();
             abort_if(in_array($slot->status, ['published', 'cancelled'], true), 409);
-            abort_unless($confirmed ? $this->canAccessMaterials($item) && $item->material_status === 'approved' : $this->canEdit($item) && $item->package_snapshot['allow_schedule_request'], 403);
+            abort_unless($confirmed ? $this->canAccessMaterials($item) && $item->material_status === 'approved' : $this->canEdit($item) && ($slot->invited() || $item->package_snapshot['allow_schedule_request']), 403);
             $settings = $this->scheduleSettings();
             $at = $this->validateTime($data['date'], $data['time'], $slot, $settings);
             if ($confirmed) {
@@ -217,8 +250,12 @@ class Workflow
                 DB::table('sequences')->where('name', 'schedule:'.$day)->lockForUpdate()->first();
                 $this->checkCapacity($at, $slot, $settings, true);
                 $changed = $slot->scheduled_at !== null;
+                if ($changed && $slot->invited() && ! $slot->scheduled_at->equalTo($at)) {
+                    $slot->fill(['invite_status' => null, 'invite_url' => null, 'invite_note' => null]);
+                }
                 $slot->update(['scheduled_at' => $at, 'status' => 'scheduled', 'assigned_to' => $data['assigned_to'] ?? auth()->id(), 'admin_notes' => $data['notes'] ?? null]);
-                $this->event($item, $changed ? 'schedule.changed' : 'schedule.confirmed', $changed ? 'Jadwal posting diubah' : 'Jadwal posting dikonfirmasi', $at->copy()->timezone(config('ilb.timezone'))->format('d/m/Y H:i').' WIB', ['publication' => $slot->id]);
+                $title = $slot->invited() ? 'Jadwal undangan' : 'Jadwal posting';
+                $this->event($item, $changed ? 'schedule.changed' : 'schedule.confirmed', $title.($changed ? ' diubah' : ' dikonfirmasi'), $at->copy()->timezone(config('ilb.timezone'))->format('d/m/Y H:i').' WIB', ['publication' => $slot->id]);
             } else {
                 $this->checkCapacity($at, $slot, $settings);
                 $slot->update(['requested_at' => $at, 'request_notes' => $data['notes'] ?? null]);
@@ -228,7 +265,7 @@ class Workflow
 
     public function available(Publication $slot, array $data): void
     {
-        abort_unless($this->canEdit($slot->item) && $slot->item->package_snapshot['allow_schedule_request'], 403);
+        abort_unless($this->canEdit($slot->item) && ($slot->invited() || $slot->item->package_snapshot['allow_schedule_request']), 403);
         $settings = $this->scheduleSettings();
         $at = $this->validateTime($data['date'], $data['time'], $slot, $settings);
         $this->checkCapacity($at, $slot, $settings);
@@ -276,13 +313,14 @@ class Workflow
 
     public function publish(Publication $publication, string $url, ?string $notes): void
     {
-        if (! Identity::httpsHost($url, ['instagram.com', 'www.instagram.com'])
-            || ! preg_match('~^/(p|reel|tv)/[A-Za-z0-9_-]+/?$~D', parse_url($url, PHP_URL_PATH) ?? '')) {
-            throw ValidationException::withMessages(['instagram_url' => 'Masukkan tautan postingan atau Reel Instagram yang valid.']);
-        }
+        InstagramPublication::checkUrl($url);
         $this->updateItem($publication->item, function (OrderItem $item) use ($publication, $url, $notes) {
             $slot = $item->publications()->whereKey($publication->id)->lockForUpdate()->firstOrFail();
             abort_unless($this->canAccessMaterials($item) && $item->material_status === 'approved' && $slot->status === 'scheduled', 409);
+            if ($slot->invited()) {
+                abort_unless($slot->invite_status === 'sent', 409, 'Pengirim belum mengonfirmasi undangan.');
+                $slot->invite_status = 'accepted';
+            }
             $publishedAt = now();
             $slot->update([
                 'status' => 'published', 'instagram_url' => $url, 'published_at' => $publishedAt,
@@ -296,7 +334,7 @@ class Workflow
                     ]);
                 }
             }
-            $this->event($item, 'publication.published', 'Postingan telah terbit', $url, ['publication' => $slot->id]);
+            $this->event($item, 'publication.published', $slot->invited() ? 'Kolaborasi aktif' : 'Postingan telah terbit', $url, ['publication' => $slot->id]);
         });
     }
 

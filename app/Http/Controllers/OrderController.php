@@ -7,6 +7,7 @@ use App\Models\MediaFile;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Publication;
+use App\Services\InstagramPublication;
 use App\Services\Media;
 use App\Services\Midtrans;
 use App\Services\OrderAccess;
@@ -118,7 +119,7 @@ class OrderController extends Controller
     public function submit(Request $request, Order $order, OrderItem $item)
     {
         $this->customerItem($request, $order, $item);
-        $this->workflow->submit($item);
+        $this->workflow->submit($item, $request->boolean('agree_invite'));
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -135,7 +136,12 @@ class OrderController extends Controller
         $this->customerItem($request, $order, $item);
         $data = $request->validate(['files' => ['required', 'array', 'min:1', 'max:20'], 'files.*' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:'.config('ilb.max_file_kb')]]);
         $publication = $request->has('publication') ? $request->integer('publication') : null;
-        $this->media->posters($item, $data['files'], $publication);
+        if ($request->has('replace')) {
+            abort_unless(count($data['files']) === 1, 422);
+            $this->media->replace($item, $request->integer('replace'), $data['files'][0], $publication);
+        } else {
+            $this->media->posters($item, $data['files'], $publication);
+        }
 
         return $request->expectsJson() ? $this->files($order, $item, $publication) : back()->with('notice', 'Poster ditambahkan.');
     }
@@ -165,7 +171,13 @@ class OrderController extends Controller
         $data = $request->validate(['source' => ['required', 'integer']]);
         $this->media->duplicate($item, $order->items()->findOrFail($data['source']));
 
-        return $this->files($order, $item->refresh()) + ['caption' => $item->caption, 'notes' => $item->customer_notes];
+        $item->refresh();
+        $owner = $item->sharedGallery();
+
+        return $this->files($order, $item) + [
+            'caption' => $item->caption, 'notes' => $item->customer_notes,
+            'slides' => $owner->slide_captions, 'multiple' => $owner->multiple_captions,
+        ];
     }
 
     public function contentMode(Request $request, Order $order, OrderItem $item)
@@ -179,13 +191,42 @@ class OrderController extends Controller
             : back()->with('notice', 'Pilihan materi tersimpan.');
     }
 
+    public function instagram(Request $request, Order $order, OrderItem $item, Publication $publication, InstagramPublication $instagram)
+    {
+        $this->customerItem($request, $order, $item);
+        abort_unless($publication->order_item_id === $item->id, 404);
+        if ($request->routeIs('orders.slot.method')) {
+            $data = $request->validate(['mode' => ['required', 'in:ilb,invite'], 'all' => ['sometimes', 'boolean'], 'resubmit' => ['sometimes', 'boolean']]);
+            $instagram->method($item, $publication, $data['mode'], $request->boolean('all'), $request->boolean('resubmit'));
+        } elseif ($request->routeIs('orders.slot.sent')) {
+            $data = $request->validate(['instagram_url' => ['nullable', 'string', 'max:255']]);
+            $instagram->invitation($publication, true, $data['instagram_url'] ?? null);
+        } elseif ($request->routeIs('orders.slot.sender')) {
+            $instagram->sender($item, $publication, $request->validate(['sender_handle' => ['present', 'nullable', 'string', 'max:31']]));
+
+            return $this->feedback($request, 'Akun pengirim tersimpan.');
+        } else {
+            $instagram->slides($item, $publication, $request->validate([
+                'caption_mode' => ['required', 'in:single,multiple'],
+                'slides' => ['sometimes', 'array', 'max:20'], 'slides.*' => ['nullable', 'string', 'max:2200'],
+            ]));
+
+            return $this->feedback($request, 'Caption tersimpan.');
+        }
+
+        return $request->expectsJson()
+            ? response()->json(['html' => view('orders.portal', $this->portalData($order->refresh()))->render(), 'message' => 'Pilihan tersimpan.'])
+            : back();
+    }
+
     public function publicationMaterials(Request $request, Order $order, OrderItem $item, Publication $publication)
     {
         $this->customerItem($request, $order, $item);
         abort_unless($publication->order_item_id === $item->id, 404);
         $data = $request->validate([
             'caption_override' => ['nullable', 'string', 'max:2200'],
-            'participant_handle' => ['nullable', 'regex:/^@?[a-zA-Z0-9._]{1,30}$/D'],
+            'participant_handle' => ['nullable', 'string', 'max:700'],
+            'collaborators' => ['nullable', 'string', 'max:700'],
             'poster_mode' => ['required', 'in:all,select,gallery'],
             'poster_ids' => ['exclude_unless:poster_mode,select', 'required', 'array', 'max:20'],
             'poster_ids.*' => ['integer', 'distinct'],

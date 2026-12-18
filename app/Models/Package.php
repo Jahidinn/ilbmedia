@@ -16,6 +16,8 @@ class Package extends Model
     protected function casts(): array
     {
         return [
+            'allow_ilb' => 'boolean',
+            'allow_invite' => 'boolean',
             'benefits' => 'array',
             'requirements' => 'array',
             'is_active' => 'boolean',

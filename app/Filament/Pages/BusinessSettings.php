@@ -59,6 +59,9 @@ class BusinessSettings extends Page
         if (isset($data['landing'])) {
             $data['landing'] += Settings::LANDING_DEFAULTS;
         }
+        if (isset($data['contact'])) {
+            $data['contact'] += ['multiple_captions' => true];
+        }
         $data['payment'] = PaymentFees::settings();
         $this->form->fill($data);
     }
@@ -129,6 +132,7 @@ class BusinessSettings extends Page
                     Fields::text('contact.email', 'Email')->email(),
                     Fields::text('contact.instagram', 'Nama akun Instagram', 31)->regex('/^@?[a-zA-Z0-9._]{1,30}$/D'),
                     Fields::text('contact.hours', 'Jam operasional'),
+                    Toggle::make('contact.multiple_captions')->label('Izinkan caption per poster')->default(true),
                     Toggle::make('contact.active')->label('Tampilkan WhatsApp dan email'),
                     Textarea::make('contact.message')->label('Template WhatsApp')->maxLength(900)
                         ->helperText('Variabel yang tersedia {order_code} dan {event_name}')->columnSpanFull(),

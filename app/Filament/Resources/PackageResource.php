@@ -51,6 +51,11 @@ class PackageResource extends Resource
             Textarea::make('description')->label('Deskripsi')->maxLength(2200)->columnSpanFull(),
             TagsInput::make('benefits')->label('Benefit')->nestedRecursiveRules(['string', 'max:180']),
             TagsInput::make('requirements')->label('Persyaratan')->nestedRecursiveRules(['string', 'max:180']),
+            Toggle::make('allow_ilb')->label('Posting oleh ILB Media')->default(true)->live(),
+            Toggle::make('allow_invite')->label('Terima undangan dari pelanggan')->default(true)
+                ->accepted(fn ($get) => ! $get('allow_ilb'))->validationMessages(['accepted' => 'Aktifkan minimal satu metode publikasi.']),
+            Fields::integer('max_tags', 'Jumlah akun yang ditag (0 untuk nonaktif)', 20, 0)->required()->default(5),
+            Fields::integer('max_collaborators', 'Jumlah kolaborator (0 untuk nonaktif)', 20, 0)->required()->default(2),
             Fields::integer('max_posters', 'Maksimum gambar per konten', 20, 1)->required()->default(1),
             Fields::integer('publication_count', 'Jumlah publikasi', 20, 1)->required()->default(1),
             Toggle::make('allow_schedule_request')->label('Izinkan permintaan jadwal'),

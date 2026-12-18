@@ -386,11 +386,65 @@ function serialize(key, action) {
     return queued
 }
 
-function drawFiles(gallery, files) {
+function setCaptionMode(form, changed = false) {
+    const scope = form.closest('[data-publication], [data-material]')
+    const single = scope.querySelector('[data-single-caption]')
+    const override = scope.querySelector('[data-caption-override]')
+    const list = form.querySelector('[data-slide-list]')
+    const first = list.querySelector('textarea')
+    const multiple = form.elements.caption_mode.value === 'multiple'
+    list.hidden = !multiple
+    single.hidden = multiple
+    if (override) override.hidden = multiple
+    if (!changed || !first) return
+    const main = single.querySelector('textarea')
+    if (multiple) {
+        first.value = override?.querySelector('textarea').value || main.value || first.value
+    } else {
+        main.value = first.value
+        main.dispatchEvent(new Event('input', { bubbles: true }))
+        if (override) {
+            const field = override.querySelector('textarea')
+            field.value = ''
+            field.dispatchEvent(new Event('input', { bubbles: true }))
+        }
+    }
+}
+
+function syncSlides(gallery, files, replacement) {
+    const form = gallery.nextElementSibling
+    if (!form?.matches('[data-slides]')) return
+    const list = form.querySelector('[data-slide-list]')
+    const previous = new Map([...list.children].map(row => [Number(row.dataset.slide), row.querySelector('textarea').value]))
+    list.replaceChildren()
+    files.forEach((file, index) => {
+        const label = node('label', '', 'slide-caption')
+        label.dataset.slide = file.id
+        const image = node('img')
+        image.alt = ''
+        image.src = file.preview
+        const field = node('textarea')
+        field.name = 'slides[' + file.id + ']'
+        field.maxLength = 2200
+        field.rows = 3
+        field.value = previous.get(file.id) ?? previous.get(replacement) ?? ''
+        label.append(image, node('span', 'Caption poster ' + (index + 1)), field)
+        list.append(label)
+    })
+    form.hidden = files.length < 2
+    if (form.hidden && form.elements.caption_mode.value === 'multiple') {
+        form.elements.caption_mode.value = 'single'
+        setCaptionMode(form, true)
+    }
+}
+
+function drawFiles(gallery, files, replacement) {
     const box = gallery.querySelector('[data-files]')
     gallery.querySelector('[data-poster-count]').textContent = files.length
     gallery.querySelector('[data-upload]').hidden = files.length >= Number(gallery.dataset.limit)
     feedback(gallery.querySelector('.form-feedback'), '')
+    const oldIds = new Set([...box.querySelectorAll('[data-file]')].map(tile => Number(tile.dataset.file)))
+    const replacementId = replacement && files.find(file => !oldIds.has(file.id))?.id
     box.replaceChildren()
     for (const file of files) {
         const tile = node('div', '', 'poster')
@@ -414,13 +468,18 @@ function drawFiles(gallery, files) {
             else button.dataset.remove = ''
             actions.append(button)
         }
-        tile.append(preview, link, actions)
+        const replace = node('button', 'Ganti poster', 'text-link')
+        replace.type = 'button'
+        replace.dataset.replace = ''
+        tile.append(preview, link, replace, actions)
         box.append(tile)
     }
+    syncSlides(gallery, files, replacement)
     gallery.querySelector('[data-zip]').hidden = files.length === 0
     if (box.dataset.publicationId) return
     for (const choices of gallery.closest('[data-material]').querySelectorAll('[data-slot-poster-choices]')) {
         const selected = new Set([...choices.querySelectorAll(':checked')].map(input => input.value))
+        if (replacementId && selected.has(String(replacement))) selected.add(String(replacementId))
         choices.replaceChildren()
         if (files.length === 0) {
             choices.append(node('p', 'Unggah poster pada bagian materi publikasi.'))
@@ -476,6 +535,7 @@ function updateSubmittedItem(item, html) {
     const portal = item.closest('[data-order-portal]')
     updated.open = item.open
     item.replaceWith(updated)
+    bindInteractiveForms(updated)
     updated.querySelector('summary')?.focus()
     animateIn(updated.querySelector('summary'))
     portal.querySelector('[data-portal-heading]')?.replaceWith(fragment.querySelector('[data-portal-heading]'))
@@ -545,8 +605,10 @@ document.addEventListener('click', async event => {
 function bindModes(group) {
     const material = group.closest('[data-material]')
     const current = group.querySelector(':checked')
-    group.addEventListener('change', async event => {
-        const mode = event.target.value
+    group.querySelector('[data-all-methods]')?.addEventListener('click', () => change(true))
+    group.addEventListener('change', () => change(false))
+    async function change(all) {
+        const mode = group.querySelector(':checked').value
         const item = material.closest('.order-item')
         group.disabled = true
         material.inert = true
@@ -555,22 +617,23 @@ function bindModes(group) {
                 for (const form of material.querySelectorAll('[data-draft-form], [data-content-draft][data-unsaved]')) {
                     await request(form.action, { method: 'POST', body: new FormData(form) })
                 }
-                const schedules = [...material.querySelectorAll('[data-slot-check]')].map(form => ({
-                    values: new FormData(form), dirty: form.hasAttribute('data-unsaved'),
-                }))
-                const result = await request(group.dataset.contentModes, { method: 'POST', body: { mode } })
+                const schedules = new Map([...material.querySelectorAll('[data-slot-check][data-unsaved]')].map(form => [
+                    form.closest('[data-publication]').dataset.publication, new FormData(form),
+                ]))
+                const result = await request(group.dataset.contentModes || group.dataset.postingMethod, { method: 'POST', body: { mode, all } })
                 const updated = htmlFragment(result.html).getElementById(item.id)
                 updated.open = true
-                updated.querySelectorAll('[data-slot-check]').forEach((form, index) => {
-                    const draft = schedules[index]
-                    if (!draft?.dirty) return
-                    for (const name of ['date', 'time', 'notes']) form.elements[name].value = draft.values.get(name)
+                updated.querySelectorAll('[data-slot-check]').forEach(form => {
+                    const draft = schedules.get(form.closest('[data-publication]').dataset.publication)
+                    if (!draft) return
+                    for (const name of ['date', 'time', 'notes']) form.elements[name].value = draft.get(name)
                     form.dataset.unsaved = ''
                 })
                 item.replaceWith(updated)
                 bindInteractiveForms(updated)
                 animateIn(updated.querySelector('[data-content-modes]'))
-                toast(mode === 'shared' ? 'Konten pertama dipakai untuk semua jadwal. Draf lainnya tetap tersimpan.' : 'Isi galeri dan caption di setiap konten.')
+                if (group.dataset.postingMethod) return toast('Metode publikasi tersimpan.')
+                toast(mode === 'shared' ? 'Galeri posting ILB pertama dipakai bersama. Draf lainnya tetap tersimpan.' : 'Isi galeri dan caption di setiap konten.')
             })
         } catch (error) {
             current.checked = true
@@ -579,7 +642,7 @@ function bindModes(group) {
             group.disabled = false
             material.inert = false
         }
-    })
+    }
 }
 
 function startCountdown(timer) {
@@ -606,7 +669,22 @@ function startCountdown(timer) {
 
 function bindInteractiveForms(root) {
     root.querySelectorAll('[data-deadline]').forEach(startCountdown)
-    root.querySelectorAll('[data-content-modes]').forEach(bindModes)
+    root.querySelectorAll('[data-content-modes], [data-posting-method]').forEach(bindModes)
+    for (const form of root.querySelectorAll('[data-slides]')) {
+        form.addEventListener('input', event => {
+            if (event.target.name === 'caption_mode') setCaptionMode(form, true)
+        })
+    }
+    for (const button of root.querySelectorAll('[data-invite-at]')) {
+        const deadline = Date.now() + Number(button.dataset.inviteAt) - Number(button.dataset.serverTime)
+        function unlock() {
+            if (!button.isConnected) return
+            const delay = deadline - Date.now()
+            if (delay > 0) setTimeout(unlock, Math.min(delay, 86400000))
+            else button.disabled = false
+        }
+        unlock()
+    }
     for (const form of root.querySelectorAll('[data-pay], [data-application]')) {
         form.addEventListener('change', event => {
             if (event.target.name !== 'channel') return
@@ -651,7 +729,7 @@ function bindInteractiveForms(root) {
             }
         })
     }
-    for (const form of root.querySelectorAll('[data-slot-materials], [data-slot-check]')) {
+    for (const form of root.querySelectorAll('[data-slot-materials], [data-slot-check], [data-slides]')) {
         form.addEventListener('input', () => { form.dataset.unsaved = '' })
     }
 
@@ -661,6 +739,7 @@ function bindInteractiveForms(root) {
             const button = event.submitter ?? form.querySelector('button')
             const output = form.querySelector('.form-feedback')
             const material = form.closest('[data-material]')
+            const submitting = form.hasAttribute('data-submit-material')
             const body = new FormData(form)
             if (button.disabled) return
             button.disabled = true
@@ -668,10 +747,11 @@ function bindInteractiveForms(root) {
             feedback(output, 'Menyimpan…')
             try {
                 const run = async () => {
-                    if (form.hasAttribute('data-submit-material')) {
+                    if (submitting) {
+                        material.inert = true
                         const draft = material.querySelector('[data-draft-form]')
                         await request(draft.action, { method: 'POST', body: new FormData(draft) })
-                        for (const slot of material.querySelectorAll('[data-slot-materials][data-unsaved], [data-slot-check][data-unsaved]')) {
+                        for (const slot of material.querySelectorAll('[data-slot-materials][data-unsaved], [data-slot-check][data-unsaved], [data-slides][data-unsaved]')) {
                             try {
                                 await request(slot.action, { method: 'POST', body: new FormData(slot) })
                                 delete slot.dataset.unsaved
@@ -686,8 +766,8 @@ function bindInteractiveForms(root) {
                     return request(form.action, { method: 'POST', body })
                 }
                 const data = material ? await serialize(material, run) : await run()
-                if (form.hasAttribute('data-submit-material')) {
-                    updateSubmittedItem(form.closest('details'), data.html)
+                if (form.matches('[data-submit-material], [data-invite-sent], [data-change-method]')) {
+                    updateSubmittedItem(form.closest('.order-item'), data.html)
                     toast(data.message)
                     return
                 }
@@ -696,12 +776,24 @@ function bindInteractiveForms(root) {
                     material.querySelector('[name=customer_notes]').value = data.notes ?? ''
                     material.querySelector('[data-caption-count]').textContent = (data.caption ?? '').length
                     drawFiles(material.querySelector('.poster-gallery'), data.files)
+                    const slides = material.querySelector('[data-slides]')
+                    if (slides) {
+                        for (const row of slides.querySelectorAll('[data-slide]')) {
+                            row.querySelector('textarea').value = data.slides?.[row.dataset.slide] ?? ''
+                        }
+                        slides.elements.caption_mode.value = data.multiple ? 'multiple' : 'single'
+                        setCaptionMode(slides)
+                    }
                 }
-                if (form.matches('[data-slot-materials], [data-slot-check]')) delete form.dataset.unsaved
+                if (form.matches('[data-slot-materials], [data-slot-check], [data-slides]') &&
+                    new URLSearchParams(new FormData(form)).toString() === new URLSearchParams(body).toString()) {
+                    delete form.dataset.unsaved
+                }
                 feedback(output, data.message || 'Tersimpan.')
             } catch (error) {
                 feedback(output, error.message, true)
             } finally {
+                if (submitting) material.inert = false
                 button.disabled = false
                 button.removeAttribute('aria-busy')
             }
@@ -801,13 +893,32 @@ function bindInteractiveForms(root) {
 
     for (const box of root.querySelectorAll('[data-material] [data-files]')) {
         box.addEventListener('click', async event => {
-            const button = event.target.closest('[data-move], [data-remove]')
+            const button = event.target.closest('[data-move], [data-remove], [data-replace]')
             if (!button) return
             const material = box.closest('[data-material]')
             const gallery = box.closest('.poster-gallery')
             const tile = button.closest('[data-file]')
             const file = Number(tile.dataset.file)
-            if (button.hasAttribute('data-remove') && !window.confirm('Hapus poster ini?')) return
+            if (button.hasAttribute('data-replace')) {
+                const input = node('input')
+                input.type = 'file'
+                input.accept = 'image/jpeg,image/png,image/webp'
+                input.onchange = async () => {
+                    if (!input.files.length) return
+                    const url = new URL(gallery.querySelector('[data-upload]').action)
+                    url.searchParams.set('replace', file)
+                    try {
+                        await serialize(material, async () => {
+                            const data = await uploadOne(url, input.files[0], node('progress'))
+                            drawFiles(gallery, data.files, file)
+                            toast('Poster diganti.')
+                        })
+                    } catch (error) { toast(error.message) }
+                }
+                input.click()
+                return
+            }
+            if (button.hasAttribute('data-remove') && !window.confirm('Hapus poster ini beserta caption per posternya?')) return
             button.disabled = true
             try {
                 await serialize(material, async () => {

@@ -78,6 +78,7 @@ class Checkout
                 ]);
                 for ($i = 1; $i <= $package['publication_count']; $i++) {
                     $item->publications()->create([
+                        'posting_method' => ($package['allow_ilb'] ?? true) ? 'ilb' : 'invite',
                         'sequence' => $i, 'status' => 'pending_schedule',
                         'insight_status' => $package['includes_insight'] ? 'pending' : 'not_required',
                     ]);

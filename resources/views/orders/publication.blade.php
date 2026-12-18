@@ -1,9 +1,27 @@
 <div class="publication" data-publication="{{ $publication->sequence }}">
     <h4>{{ $separate ? 'Konten ' : 'Posting ke-' }}{{ $publication->sequence }} <span>{{ $labels::status($publication->status) }}</span></h4>
     <dl><div><dt>Permintaan</dt><dd>{{ $labels::date($publication->requested_at) }}</dd></div><div><dt>Jadwal final</dt><dd>{{ $labels::date($publication->scheduled_at) }}</dd></div></dl>
-    @include('orders.publication-materials')
-    @if($workflow->canEdit($item) && $item->package_snapshot['allow_schedule_request'])
-        @if($multiple)<h5>Jadwal publikasi {{ $publication->sequence }}</h5>@endif
+    @php($publication->setRelation('item', $item))
+    @if($publication->invited())
+        @include('orders.invitation')
+    @else
+        @include('orders.publication-materials')
+    @endif
+    @if(! $editable && app(\App\Services\InstagramPublication::class)->canChangeMethod($item))
+        <details class="slot-materials">
+            <summary>Ubah metode publikasi</summary>
+            <form method="post" action="{{ route('orders.slot.method', [$order,$item,$publication]) }}" data-async data-change-method>
+                @csrf
+                <input type="hidden" name="mode" value="{{ $publication->invited() ? 'ilb' : 'invite' }}">
+                <input type="hidden" name="resubmit" value="1">
+                <p>Semua jadwal item ini kembali ke draf dan perlu ditinjau ulang. Materi yang sudah diisi tetap tersimpan.</p>
+                <div class="form-feedback" aria-live="polite"></div>
+                <button class="button outline">{{ $publication->invited() ? 'Ganti ke posting ILB' : 'Ganti ke undangan dari saya' }}</button>
+            </form>
+        </details>
+    @endif
+    @if($workflow->canEdit($item) && ($publication->invited() || $item->package_snapshot['allow_schedule_request']))
+        @if($publication->invited())<h5>Rencana pengiriman undangan</h5>@elseif($multiple)<h5>Jadwal publikasi {{ $publication->sequence }}</h5>@endif
         <form class="form schedule-form" data-schedule="{{ json_encode($schedule) }}" action="{{ route('orders.slot.save',[$order,$item,$publication]) }}" method="post" data-async data-slot-check="{{ route('orders.slot.check',[$order,$item,$publication]) }}">
             @csrf
             <div class="option-grid"><label>Tanggal WIB<input type="date" name="date" required min="{{ now(config('ilb.timezone'))->toDateString() }}" value="{{ $publication->requested_at?->copy()->timezone(config('ilb.timezone'))->format('Y-m-d') }}"></label>

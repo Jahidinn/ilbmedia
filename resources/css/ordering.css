@@ -92,3 +92,12 @@ button[aria-busy=true] .icon { display: none; }
 .item-body [data-content-draft] { gap: 12px; }
 .item-body:has([value=separate]:checked) [data-draft-form] { margin-block: 16px 28px; }
 .item-body:has([value=separate]:checked) .poster-gallery { margin-bottom: 14px; }
+
+.posting-method { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-block: 12px; }
+.posting-method legend { font-weight: 650; margin-bottom: 6px; }
+.posting-method label { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
+.posting-method input[type=radio] { width: 18px; min-height: 18px; margin: 0; accent-color: var(--ilb-accent); }
+.slide-caption { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 8px; margin-block: 12px; }
+.slide-caption img { width: 52px; height: 52px; object-fit: contain; }
+.slide-caption textarea { grid-column: 1 / -1; }
+.order-item [hidden] { display: none; }

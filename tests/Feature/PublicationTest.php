@@ -4,10 +4,13 @@ namespace Tests\Feature;
 
 use App\Filament\Pages\BusinessSettings;
 use App\Filament\Pages\Orders;
+use App\Filament\Pages\PostingCenter;
 use App\Models\Order;
 use App\Models\Package;
 use App\Models\Role;
+use App\Models\Setting;
 use App\Models\User;
+use App\Services\InstagramPublication;
 use App\Services\Media;
 use App\Services\PaymentFees;
 use App\Services\Workflow;
@@ -236,6 +239,224 @@ class PublicationTest extends TestCase
         $flow->publish($first, 'https://www.instagram.com/p/event_123/', null);
         $flow->markParticipantTagged($first, true);
         $this->get(route('orders.show', $order))->assertOk()->assertSee('@tim.event')->assertSee('Sudah ditag');
+    }
+
+    private function instagramOrder(int $count = 1): Order
+    {
+        Package::where('slug', 'free')->update(['publication_count' => $count, 'max_posters' => 3]);
+        $order = $this->apply('free', [
+            'instagram_username' => 'event.example', 'instagram_url' => 'https://www.instagram.com/event.example/', 'follow_confirmed' => true,
+        ]);
+        app(Workflow::class)->verify($order->items()->sole(), true, null);
+
+        return $order;
+    }
+
+    public function test_invite_requires_schedule_customer_confirmation_and_admin_acceptance(): void
+    {
+        $order = $this->instagramOrder();
+        $item = $order->items()->sole();
+        $slot = $item->publications()->sole();
+        $url = fn ($action) => route('orders.slot.'.$action, [$order, $item, $slot]);
+        $flow = app(Workflow::class);
+        $instagram = app(InstagramPublication::class);
+        $this->postJson($url('method'), ['mode' => 'invite'])->assertOk();
+        $this->postJson(route('orders.submit', [$order, $item]), ['agree_invite' => true])->assertUnprocessable();
+        $this->postJson($url('sender'), ['sender_handle' => '@Event.Fest'])->assertOk();
+        $time = ['date' => now(config('ilb.timezone'))->addDays(3)->toDateString(), 'time' => '10:00'];
+        $this->postJson($url('save'), $time)->assertOk();
+        $this->postJson(route('orders.submit', [$order, $item]), ['agree_invite' => true])->assertOk();
+        $flow->review($item, true, null);
+        $flow->schedule($slot, $time, true);
+        $this->postJson($url('method'), ['mode' => 'ilb'])->assertForbidden();
+        $this->postJson($url('sent'))->assertConflict();
+        $this->travelTo($slot->refresh()->scheduled_at);
+        $this->withSession(['orders.'.$order->id => ['expires' => now()->addHour()->timestamp, 'version' => $order->access_version]]);
+        $this->postJson($url('sent'), ['instagram_url' => 'https://example.com/p/test/'])->assertUnprocessable();
+        $link = 'https://www.instagram.com/p/real_post/';
+        $this->postJson($url('sent'), ['instagram_url' => $link])->assertOk();
+        $this->assertSame('scheduled', $slot->refresh()->status);
+        $this->assertSame('event.fest', $slot->sender_handle);
+        $this->assertSame('sent', $slot->invite_status);
+        $instagram->invitation($slot, false, 'Kirim ulang');
+        $this->assertSame('missing', $slot->refresh()->invite_status);
+        $this->postJson($url('sent'))->assertOk();
+        $flow->publish($slot, $link, null);
+        $this->assertSame('accepted', $slot->refresh()->invite_status);
+        $this->assertNotNull($slot->insight_due_at);
+        $this->postJson($url('sent'))->assertConflict();
+    }
+
+    public function test_mixed_shared_gallery_uses_file_identity_and_independent_accounts(): void
+    {
+        $order = $this->instagramOrder(2);
+        $item = $order->items()->sole();
+        [$first, $second] = $item->publications;
+        $url = fn ($action, $slot) => route('orders.slot.'.$action, [$order, $item, $slot]);
+        $this->postJson($url('method', $first), ['mode' => 'invite'])->assertOk();
+        $this->postJson($url('sender', $first), ['sender_handle' => 'event'])->assertOk();
+        $time = ['date' => now(config('ilb.timezone'))->addDays(3)->toDateString(), 'time' => '10:00'];
+        $this->postJson($url('save', $first), $time)->assertOk();
+        $accounts = ['poster_mode' => 'gallery', 'participant_handle' => '@Tag1, @Tag2'];
+        $this->postJson($url('materials', $second), $accounts + ['collaborators' => 'tag1'])->assertUnprocessable();
+        $this->postJson($url('materials', $second), $accounts + ['collaborators' => 'A, a'])->assertUnprocessable();
+        $this->postJson($url('materials', $second), $accounts + ['collaborators' => 'a,b,c'])->assertUnprocessable();
+        $this->postJson($url('materials', $second), $accounts + ['collaborators' => '@A, B'])->assertOk();
+        $this->assertSame(['tag1', 'tag2'], $second->refresh()->tags());
+        $this->assertSame(['a', 'b'], $second->collaborators);
+        $this->postJson(route('orders.upload', [$order, $item]), [
+            'files' => [UploadedFile::fake()->image('a.png'), UploadedFile::fake()->image('b.png')],
+        ])->assertOk();
+        [$a, $b] = $first->refresh()->poster_ids;
+        $slides = $url('slides', $first);
+        $this->postJson($slides, ['caption_mode' => 'multiple', 'slides' => [999 => 'invalid']])->assertUnprocessable();
+        $this->postJson($slides, ['caption_mode' => 'multiple', 'slides' => [$a => 'First']])->assertOk();
+        $this->postJson(route('orders.submit', [$order, $item]), ['agree_invite' => true])->assertUnprocessable();
+        $this->postJson($slides, ['caption_mode' => 'multiple', 'slides' => [$b => 'Second']])->assertOk();
+        $this->postJson(route('orders.sort', [$order, $item]), ['ids' => [$b, $a]])->assertOk();
+        $this->postJson(route('orders.upload', [$order, $item, 'replace' => $b]), ['files' => [UploadedFile::fake()->image('c.png')]])->assertOk();
+        $this->assertSame('Second', $second->fresh()->captionForPosting());
+        $this->assertTrue($first->fresh()->postersForPosting()->isEmpty());
+        $this->postJson(route('orders.submit', [$order, $item]), ['agree_invite' => true])->assertOk();
+        $this->view('filament.item-detail', ['item' => $item->fresh()])->assertSee('Caption poster 2')->assertSee('Undangan pelanggan');
+        $flow = app(Workflow::class);
+        $flow->review($item, true, null);
+        $flow->schedule($second, $time, true);
+        $admin = User::factory()->create(['role_id' => Role::where('name', 'Super Admin')->value('id')]);
+        $this->actingAs($admin);
+        Livewire::test(PostingCenter::class)
+            ->assertCanSeeTableRecords([$second, $first])
+            ->callTableAction('publish', $second, ['instagram_url' => 'https://www.instagram.com/p/example/'])
+            ->assertHasNoTableActionErrors();
+        $flow->markParticipantTagged($second, true);
+        app(InstagramPublication::class)->confirmOutgoing($second, true);
+        app(InstagramPublication::class)->confirmOutgoing($second, true);
+        $this->assertTrue($second->refresh()->collaborators_sent);
+        $this->assertTrue($second->participant_tagged);
+    }
+
+    public function test_publication_controls_respect_package_snapshot_and_global_caption_setting(): void
+    {
+        Package::where('slug', 'free')->update(['allow_invite' => false, 'max_tags' => 0, 'max_collaborators' => 0]);
+        $order = $this->instagramOrder();
+        $item = $order->items()->sole();
+        $slot = $item->publications()->sole();
+        $url = fn ($action) => route('orders.slot.'.$action, [$order, $item, $slot]);
+        Package::where('slug', 'free')->update(['allow_invite' => true]);
+        $this->postJson($url('method'), ['mode' => 'invite'])->assertForbidden();
+        $this->postJson($url('materials'), ['poster_mode' => 'all', 'participant_handle' => 'tag'])->assertUnprocessable();
+        $this->postJson($url('materials'), ['poster_mode' => 'all', 'collaborators' => 'partner'])->assertUnprocessable();
+        $this->postJson(route('orders.upload', [$order, $item]), [
+            'files' => [UploadedFile::fake()->image('first.png'), UploadedFile::fake()->image('second.png')],
+        ])->assertOk();
+        $contact = Setting::where('key', 'contact')->sole();
+        $contact->update(['value' => ['multiple_captions' => false] + $contact->value]);
+        $this->postJson($url('slides'), ['caption_mode' => 'multiple'])->assertForbidden();
+        $this->get(route('orders.show', $order))->assertOk()->assertDontSee('Caption carousel');
+    }
+
+    public function test_selected_posters_follow_gallery_order_and_keep_captions_on_replace(): void
+    {
+        $order = $this->instagramOrder();
+        $item = $order->items()->sole();
+        $slot = $item->publications()->sole();
+        $this->postJson(route('orders.upload', [$order, $item]), [
+            'files' => [UploadedFile::fake()->image('a.png'), UploadedFile::fake()->image('b.png'), UploadedFile::fake()->image('c.png')],
+        ])->assertOk();
+        [$a, $b, $c] = $item->files()->pluck('id')->all();
+        $this->postJson(route('orders.slot.materials', [$order, $item, $slot]), [
+            'poster_mode' => 'select', 'poster_ids' => [$a, $c],
+        ])->assertOk();
+        $this->postJson(route('orders.slot.slides', [$order, $item, $slot]), [
+            'caption_mode' => 'multiple', 'slides' => [$a => 'Awal', $c => 'Akhir'],
+        ])->assertOk();
+        $this->postJson(route('orders.sort', [$order, $item]), ['ids' => [$c, $b, $a]])->assertOk();
+        $this->assertSame([$c, $a], $slot->fresh()->postersForPosting()->modelKeys());
+        $this->postJson(route('orders.upload', [$order, $item, 'replace' => $c]), [
+            'files' => [UploadedFile::fake()->image('new.png')],
+        ])->assertOk();
+        $this->assertSame('Akhir', $slot->fresh()->captionForPosting());
+        $this->postJson(route('orders.submit', [$order, $item]))->assertOk();
+    }
+
+    public function test_shared_mode_uses_first_ilb_gallery_in_mixed_order_without_overwriting_invite_draft(): void
+    {
+        $order = $this->instagramOrder(2);
+        $item = $order->items()->sole();
+        [$first, $second] = $item->publications;
+        $mode = route('orders.content-mode', [$order, $item]);
+        $this->postJson($mode, ['mode' => 'separate'])->assertOk();
+        foreach ([$first, $second] as $slot) {
+            $this->postJson(route('orders.upload', [$order, $item, 'publication' => $slot->id]), [
+                'files' => [UploadedFile::fake()->image('a.png'), UploadedFile::fake()->image('b.png')],
+            ])->assertOk();
+            $this->postJson(route('orders.slot.materials', [$order, $item, $slot]), [
+                'poster_mode' => 'gallery', 'caption_override' => 'Caption '.$slot->sequence,
+            ])->assertOk();
+        }
+        $original = $first->refresh()->poster_ids;
+        [$a, $b] = $second->refresh()->poster_ids;
+        $this->postJson(route('orders.slot.slides', [$order, $item, $second]), [
+            'caption_mode' => 'multiple', 'slides' => [$a => 'A', $b => 'B'],
+        ])->assertOk();
+        $this->postJson(route('orders.slot.method', [$order, $item, $first]), ['mode' => 'invite'])->assertOk();
+        $this->postJson($mode, ['mode' => 'shared'])->assertOk();
+        $this->assertSame([$a, $b], $second->fresh()->postersForPosting()->modelKeys());
+        $this->assertSame('A', $second->fresh()->captionForPosting());
+        $this->postJson(route('orders.sort', [$order, $item]), ['ids' => [$b, $a]])->assertOk();
+        $this->assertSame('B', $second->fresh()->captionForPosting());
+        $this->postJson($mode, ['mode' => 'separate'])->assertOk();
+        $this->assertSame($original, $first->refresh()->poster_ids);
+        $this->assertSame('Caption 1', $first->caption_override);
+    }
+
+    public function test_rescheduling_requires_a_new_invitation_and_prevents_reopening_after_confirmation(): void
+    {
+        $order = $this->instagramOrder();
+        $item = $order->items()->sole();
+        $slot = $item->publications()->sole();
+        $url = fn ($action) => route('orders.slot.'.$action, [$order, $item, $slot]);
+        $flow = app(Workflow::class);
+        $this->postJson($url('method'), ['mode' => 'invite'])->assertOk();
+        $this->postJson($url('sender'), ['sender_handle' => '@pengirim'])->assertOk();
+        $time = ['date' => now(config('ilb.timezone'))->addDays(3)->toDateString(), 'time' => '10:00'];
+        $this->postJson($url('save'), $time)->assertOk();
+        $this->postJson(route('orders.submit', [$order, $item]))->assertUnprocessable();
+        $this->postJson(route('orders.submit', [$order, $item]), ['agree_invite' => true])->assertOk();
+        $flow->review($item, true, null);
+        $flow->schedule($slot, $time, true);
+        $this->postJson($url('method'), ['mode' => 'ilb', 'resubmit' => true])->assertForbidden();
+        $this->postJson($url('sender'), ['sender_handle' => 'other'])->assertForbidden();
+        $this->get(route('orders.show', $order))->assertOk()->assertSee('data-invite-at', false)->assertDontSee('Ubah metode publikasi');
+        $this->travelTo($slot->refresh()->scheduled_at->copy()->addSecond());
+        $this->withSession(['orders.'.$order->id => ['expires' => now()->addHour()->timestamp, 'version' => $order->access_version]]);
+        $this->postJson($url('sent'), ['instagram_url' => 'https://instagram.com/p/test/'])->assertOk();
+        $this->postJson($url('sent'))->assertConflict();
+        $flow->schedule($slot, $time, true);
+        $this->assertSame('sent', $slot->refresh()->invite_status);
+        $flow->schedule($slot, ['date' => now(config('ilb.timezone'))->addDays(3)->toDateString(), 'time' => '11:00'], true);
+        $this->assertNull($slot->refresh()->invite_status);
+        $this->assertNull($slot->invite_url);
+        $this->postJson($url('sent'))->assertConflict();
+        $this->actingAs(User::factory()->create(['role_id' => Role::where('name', 'Super Admin')->value('id')]));
+        Livewire::test(PostingCenter::class)
+            ->assertTableActionHidden('publish', $slot)
+            ->assertTableActionHidden('missing', $slot);
+    }
+
+    public function test_invite_schedule_does_not_bypass_package_restrictions_when_switching_back(): void
+    {
+        $item = $this->instagramOrder()->items()->sole();
+        $item->update(['package_snapshot' => ['allow_schedule_request' => false] + $item->package_snapshot]);
+        $slot = $item->publications()->sole();
+        $url = fn ($action) => route('orders.slot.'.$action, [$item->order, $item, $slot]);
+        $time = ['date' => now(config('ilb.timezone'))->addDays(3)->toDateString(), 'time' => '10:00'];
+        $this->postJson($url('save'), $time)->assertForbidden();
+        $this->postJson($url('method'), ['mode' => 'invite'])->assertOk();
+        $this->postJson($url('save'), $time)->assertOk();
+        $this->postJson($url('method'), ['mode' => 'ilb'])->assertOk();
+        $this->assertNull($slot->refresh()->requested_at);
+        $this->postJson($url('save'), $time)->assertForbidden();
     }
 
     private function apply(string $slug, array $evidence): Order

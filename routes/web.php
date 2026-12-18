@@ -51,6 +51,9 @@ Route::prefix('/orders/{order:portal_key}')->name('orders.')->controller(OrderCo
         Route::post('/sort', 'sort')->name('sort');
         Route::post('/duplicate', 'duplicate')->middleware('throttle:10,1')->name('duplicate');
         Route::get('/posters.zip', 'customerZip')->middleware('throttle:10,1')->name('zip');
+        foreach (['method', 'slides', 'sender', 'sent'] as $operation) {
+            Route::post('/slots/{publication}/'.$operation, 'instagram')->middleware('throttle:90,1')->name('slot.'.$operation);
+        }
         Route::post('/slots/{publication}/materials', 'publicationMaterials')->middleware('throttle:60,1')->name('slot.materials');
         Route::post('/slots/{publication}', 'schedule')->name('slot.save');
         Route::post('/slots/{publication}/availability', 'schedule')->middleware('throttle:40,1')->name('slot.check');

@@ -58,36 +58,39 @@
                     @php($separate = $item->separateContent())
                     @php($limit = $item->package_snapshot['max_posters'])
                     @php($editable = $workflow->canEdit($item))
+                    @php($hasIlb = $item->publications->contains(fn ($slot) => ! $slot->invited()))
+                    @php($hasInvite = $item->publications->contains(fn ($slot) => $slot->invited()))
                     @if($editable)
-                        @if($multiple)
+                        @include('orders.methods')
+                        @if($multiple && $hasIlb)
                             <fieldset class="content-modes" data-content-modes="{{ route('orders.content-mode', [$order, $item]) }}">
                                 <legend>Bagaimana materi untuk {{ $item->publications->count() }} postingan ini?</legend>
-                                @foreach(['shared' => ['Satu konten, banyak jadwal', 'Semua jadwal memakai poster dan caption utama.'], 'separate' => ['Konten berbeda per jadwal', 'Setiap jadwal punya galeri dan caption sendiri.']] as $key => [$title,$note])
+                                @foreach(['shared' => ['Satu konten, banyak jadwal', 'Semua posting ILB memakai galeri dan caption yang sama.'], 'separate' => ['Konten berbeda per jadwal', 'Setiap jadwal punya galeri dan caption sendiri.']] as $key => [$title,$note])
                                     <label class="method-tile">
                                         <input type="radio" name="mode-{{ $item->id }}" value="{{ $key }}" @checked($separate === ($key === 'separate'))>
                                         <span><strong>{{ $title }}</strong><small>{{ $note }}</small></span>
                                     </label>
                                 @endforeach
                             </fieldset>
-                            <p class="item-next-step">{{ $separate ? "Setiap konten bisa berisi hingga {$limit} gambar dan satu caption." : "Satu galeri berisi hingga {$limit} gambar dan satu caption untuk semua jadwal." }}</p>
-                        @else
+                            <p class="item-next-step">{{ $separate ? "Setiap konten bisa berisi hingga {$limit} gambar." : "Satu galeri berisi hingga {$limit} gambar untuk semua jadwal ILB." }}</p>
+                        @elseif($hasIlb)
                             <p class="item-next-step">Unggah poster dan isi caption. Gunakan pengaturan tiap jadwal jika materinya berbeda.</p>
                         @endif
                     @endif
-                    @unless($separate)
+                    @unless($separate || ! $hasIlb)
                         @include('orders.gallery', ['gallerySlot' => null])
                     @endunless
                     @if($editable)
                         <form method="post" action="{{ route('orders.draft',[$order,$item]) }}" class="form" data-async data-draft-form>
                             @csrf
-                            @unless($separate)
-                            <label>{{ $multiple ? 'Caption utama' : 'Caption' }}<textarea name="caption" maxlength="2200" rows="4">{{ $item->caption }}</textarea><small><span data-caption-count>{{ mb_strlen($item->caption ?? '') }}</span>/2200</small></label>
+                            @unless($separate || ! $hasIlb)
+                            <label data-single-caption @if($item->sharedGallery()->multiple_captions) hidden @endif>{{ $multiple ? 'Caption utama' : 'Caption' }}<textarea name="caption" maxlength="2200" rows="4">{{ $item->caption }}</textarea><small><span data-caption-count>{{ mb_strlen($item->caption ?? '') }}</span>/2200</small></label>
                             @endunless
                             <label>Catatan <small>(opsional)</small><textarea name="customer_notes" maxlength="2500" rows="2">{{ $item->customer_notes }}</textarea></label>
                             <div class="form-feedback" aria-live="polite"></div>
                             <button class="button outline">Simpan draf</button>
                         </form>
-                        @if(!$separate && $order->items->count() > 1)
+                        @if($hasIlb && !$separate && $order->items->count() > 1)
                             <form method="post" action="{{ route('orders.duplicate',[$order,$item]) }}" class="form" data-async data-duplicate>
                                 @csrf
                                 <label>Salin dari item lain <small>(kosongkan poster pada item ini terlebih dahulu)</small><select name="source" required>
@@ -97,7 +100,7 @@
                                 <button class="button outline">Salin materi</button>
                             </form>
                         @endif
-                    @elseif(!$separate && $item->caption)<p class="preline caption">{{ $item->caption }}</p>@endif
+                    @elseif($hasIlb && !$separate && ! $item->sharedGallery()->multiple_captions && $item->caption)<p class="preline caption">{{ $item->caption }}</p>@endif
                     <h3>{{ $separate ? 'Konten dan jadwal publikasi' : 'Jadwal dan hasil posting' }}</h3>
                     @foreach($item->publications as $publication)
                         @include('orders.publication')
@@ -106,7 +109,10 @@
                         <form action="{{ route('orders.submit',[$order,$item]) }}" method="post" data-async data-submit-material>
                             @csrf
                             <div class="form-feedback" aria-live="polite"></div>
-                            <button class="button primary">Kirim materi <x-ilb-icon name="arrow-right" :size="16"/></button>
+                            @if($hasInvite)
+                                <label><input type="checkbox" name="agree_invite" value="1" required> Saya akan mengirim undangan sesuai jadwal yang disetujui.</label>
+                            @endif
+                            <button class="button primary">{{ $hasIlb ? 'Kirim materi' : 'Ajukan jadwal undangan' }} <x-ilb-icon name="arrow-right" :size="16"/></button>
                         </form>
                     @endif
                 @elseif($item->verification_status === 'rejected')<p>Pengajuan ini ditolak. Hubungi admin jika kamu perlu penjelasan.</p>

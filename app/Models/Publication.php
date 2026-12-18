@@ -15,6 +15,11 @@ class Publication extends Model
     {
         return [
             'poster_ids' => 'array',
+            'tag_handles' => 'array',
+            'collaborators' => 'array',
+            'collaborators_sent' => 'boolean',
+            'multiple_captions' => 'boolean',
+            'slide_captions' => 'array',
             'participant_tagged' => 'boolean',
             'requested_at' => 'datetime',
             'scheduled_at' => 'datetime',
@@ -28,8 +33,50 @@ class Publication extends Model
         return $this->belongsTo(OrderItem::class, 'order_item_id');
     }
 
+    public function invited(): bool
+    {
+        return $this->posting_method === 'invite';
+    }
+
+    public function tags(): array
+    {
+        return $this->tag_handles ?? ($this->participant_handle ? [$this->participant_handle] : []);
+    }
+
+    public function inviteLabel(): string
+    {
+        return match ($this->invite_status) {
+            'sent' => 'Menunggu verifikasi admin',
+            'missing' => 'Undangan belum masuk',
+            'accepted' => 'Kolaborasi aktif',
+            default => $this->scheduled_at ? 'Menunggu undangan' : 'Menunggu jadwal undangan',
+        };
+    }
+
+    public function galleryOwner(): self
+    {
+        return $this->item->content_mode === 'shared' ? $this->item->sharedGallery() : $this;
+    }
+
+    public function slideCaptions(): array
+    {
+        return $this->galleryOwner()->slide_captions ?? [];
+    }
+
+    public function usesSlides(): bool
+    {
+        return ! $this->invited() && $this->galleryOwner()->multiple_captions && $this->postersForPosting()->isNotEmpty();
+    }
+
     public function captionForPosting(): ?string
     {
+        if ($this->invited()) {
+            return null;
+        }
+        if ($this->usesSlides()) {
+            return $this->slideCaptions()[$this->postersForPosting()->first()->id] ?? null;
+        }
+
         return match ($this->item->content_mode) {
             'shared' => $this->item->caption,
             'separate' => $this->caption_override,
@@ -39,8 +86,11 @@ class Publication extends Model
 
     public function postersForPosting(): Collection
     {
+        if ($this->invited()) {
+            return new Collection;
+        }
         $item = $this->item;
-        $source = $item->content_mode === 'shared' ? $item->publications->first() : $this;
+        $source = $this->galleryOwner();
         $ids = $source->poster_ids;
         if ($ids === null) {
             return $item->files;

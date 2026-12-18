@@ -47,6 +47,13 @@ class OrderItem extends Model
         );
     }
 
+    // Keep the same gallery when a customer changes only the posting method.
+    public function sharedGallery(): Publication
+    {
+        return $this->publications->firstWhere('sequence', $this->shared_gallery_sequence ?? 1)
+            ?? $this->publications->firstOrFail();
+    }
+
     public function activeFiles(): Collection
     {
         $files = new Collection;
