@@ -1,6 +1,6 @@
 @php
-    $caption = isset($publication) ? $publication->captionForPosting() : $item->caption;
-    $posters = isset($publication) ? $publication->postersForPosting() : $item->files;
+    $caption = isset($publication) ? $publication->captionForPosting() : ($item->separateContent() ? null : $item->caption);
+    $posters = isset($publication) ? $publication->postersForPosting() : ($item->separateContent() ? collect() : $item->activeFiles());
     $customer = $item->order->customer_snapshot;
     $whatsapp = 'https://wa.me/'.ltrim($customer['whatsapp'],'+').'?text='.rawurlencode('Halo, kami ingin membahas pesanan '.$item->order->code.' untuk '.$item->event_name.'.');
 @endphp
@@ -30,12 +30,13 @@
     @endif
     @unless(isset($publication))
         @foreach($item->publications as $slot)
-            @if($slot->caption_override || $slot->poster_ids !== null || $slot->participant_handle)
+            @if($item->separateContent() || $slot->participant_handle || ($item->publications->count() === 1 && $slot->caption_override))
                 @php($slot->setRelation('item', $item))
                 <details class="rounded-md border admin-divider p-3">
                     <summary class="cursor-pointer font-semibold">Materi posting ke-{{ $slot->sequence }}</summary>
                     @if($slot->participant_handle)<p>Tag Instagram {{ '@'.$slot->participant_handle }}</p>@endif
                     <p class="whitespace-pre-wrap">{{ $slot->captionForPosting() }}</p>
+                    <a class="font-semibold underline" href="{{ route('admin.zip', [$item, 'publication' => $slot->id]) }}">Unduh ZIP konten {{ $slot->sequence }}</a>
                     <ul>
                         @foreach($slot->postersForPosting() as $file)
                             <li><a class="inline-flex min-h-11 items-center underline" href="{{ route('admin.file', [$file, 'inline' => 1]) }}" target="_blank" rel="noopener">Lihat poster {{ $loop->iteration }}</a></li>

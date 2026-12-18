@@ -6,6 +6,8 @@ use App\Filament\Support\Fields;
 use App\Models\Setting;
 use App\Services\Audit;
 use App\Services\Identity;
+use App\Services\MidtransMethod;
+use App\Services\PaymentFees;
 use App\Services\Settings;
 use BackedEnum;
 use Filament\Forms\Components\ColorPicker;
@@ -14,10 +16,12 @@ use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -32,7 +36,7 @@ class BusinessSettings extends Page
 
     private function groups(): array
     {
-        return auth()->user()->canDo('settings') ? self::GROUPS : ['tax', 'invoice'];
+        return auth()->user()->canDo('settings') ? self::GROUPS : ['tax', 'invoice', 'payment'];
     }
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCog6Tooth;
@@ -47,7 +51,7 @@ class BusinessSettings extends Page
 
     public ?array $data = [];
 
-    private const GROUPS = ['brand', 'landing', 'seo', 'contact', 'schedule', 'tax', 'invoice'];
+    private const GROUPS = ['brand', 'landing', 'seo', 'contact', 'schedule', 'tax', 'invoice', 'payment'];
 
     public function mount(): void
     {
@@ -55,7 +59,34 @@ class BusinessSettings extends Page
         if (isset($data['landing'])) {
             $data['landing'] += Settings::LANDING_DEFAULTS;
         }
+        $data['payment'] = PaymentFees::settings();
         $this->form->fill($data);
+    }
+
+    private function paymentFields(): array
+    {
+        $amount = fn (string $path) => [
+            Fields::integer($path.'.fixed', 'Nominal tetap (Rp)', 1000000)->required(),
+            TextInput::make($path.'.percent')->label('Persentase (%)')->numeric()->minValue(0)->maxValue(100)->step(0.01)->rule('decimal:0,2')->required(),
+        ];
+        $fields = [
+            Fields::integer('payment.expiry_minutes', 'Batas waktu pembayaran', 1440, 1)
+                ->suffix('menit')->required()
+                ->helperText('1–1.440 menit sejak transaksi Midtrans dibuat. Perubahan hanya berlaku untuk transaksi baru.'),
+            Section::make('Biaya platform')->description('Ditanggung peserta sekali per pesanan berbayar. Nominal tetap ditambah persentase setelah diskon dan pajak.')->columns(2)->schema($amount('payment.platform')),
+        ];
+        foreach (MidtransMethod::LABELS as $code => $label) {
+            $path = 'payment.methods.'.$code;
+            $fields[] = Section::make($label)->columns(2)->collapsible()
+                ->description($code === 'QRIS' ? 'Biaya QRIS ditanggung merchant.' : 'Pilih peserta hanya jika diizinkan oleh perjanjian kanal. Persentase dihitung setelah biaya platform.')
+                ->schema([
+                    Toggle::make($path.'.enabled')->label('Tampilkan saat aktif di Midtrans')->helperText(in_array($code, config('ilb.midtrans.channels'), true) ? null : 'Belum diaktifkan di konfigurasi server.'),
+                    Select::make($path.'.payer')->label('Penanggung biaya')->options($code === 'QRIS' ? ['merchant' => 'Merchant'] : ['merchant' => 'Merchant', 'participant' => 'Peserta'])->required(),
+                    ...$amount($path),
+                ]);
+        }
+
+        return $fields;
     }
 
     public function form(Schema $schema): Schema
@@ -106,7 +137,7 @@ class BusinessSettings extends Page
                     TimePicker::make('schedule.opens')->label('Buka WIB')->format('H:i')->seconds(false)->required(),
                     TimePicker::make('schedule.closes')->label('Tutup WIB')->format('H:i')->seconds(false)->required()->after('schedule.opens'),
                     Select::make('schedule.days')->label('Hari operasional')->multiple()->options([1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6 => 'Sabtu', 7 => 'Minggu'])->required(),
-                    TagsInput::make('schedule.holidays')->label('Hari libur (YYYY-MM-DD)')->nestedRecursiveRules(['date_format:Y-m-d']),
+                    TagsInput::make('schedule.holidays')->label('Hari libur')->extraInputAttributes(['data-holiday' => 'true'])->placeholder('Pilih tanggal')->nestedRecursiveRules(['date_format:Y-m-d']),
                     Fields::integer('schedule.lead_hours', 'Lead time (jam)', 720)->required(),
                     Fields::integer('schedule.interval', 'Interval slot (menit)', 180, 1)->required(),
                     Fields::integer('schedule.capacity', 'Maksimum posting per hari', 300, 1)->required(),
@@ -114,6 +145,7 @@ class BusinessSettings extends Page
                     Fields::integer('schedule.grace_minutes', 'Toleransi keterlambatan (menit)', 1440)->required(),
                     Toggle::make('schedule.allow_conflicts')->label('Izinkan beberapa publikasi di jam yang sama'),
                 ]),
+                Tabs\Tab::make('Pembayaran')->schema($this->paymentFields()),
                 Tabs\Tab::make('Pajak')->columns(2)->schema([
                     Select::make('tax.mode')->label('Mode')->options(['off' => 'Nonaktif', 'inclusive' => 'Inklusif', 'exclusive' => 'Eksklusif'])->required(),
                     Fields::text('tax.name', 'Nama pajak'),
@@ -157,6 +189,9 @@ class BusinessSettings extends Page
         }
         DB::transaction(function () use ($data) {
             foreach ($this->groups() as $key) {
+                if ($key === 'payment') {
+                    Setting::firstOrCreate(['key' => $key], ['value' => []]);
+                }
                 $setting = Setting::where('key', $key)->lockForUpdate()->firstOrFail();
                 $previous = $setting->value;
                 if ($previous !== $data[$key]) {

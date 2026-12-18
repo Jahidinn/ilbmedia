@@ -36,9 +36,11 @@ class CustomerPortalController extends Controller
         }
 
         $order = $access->redeem($token, 'customer');
-        $request->session()->regenerate();
+        $request->session()->regenerate(true);
+        $request->session()->forget(['orders', 'order_links']);
         $request->session()->put('customer_portal', [
             'id' => $order->customer_id,
+            'versions' => $order->customer->orders()->pluck('access_version', 'id')->all(),
             'email' => $order->customer_snapshot['email'],
             'expires' => now()->addHours(12)->timestamp,
         ]);
@@ -48,8 +50,8 @@ class CustomerPortalController extends Controller
 
     public function logout(Request $request)
     {
-        $request->session()->forget(['customer_portal', 'orders', 'checkout_key']);
-        $request->session()->regenerate();
+        $request->session()->forget(['customer_portal', 'orders', 'order_links', 'checkout_key']);
+        $request->session()->regenerate(true);
 
         return redirect()->route('customer.account')->with('notice', 'Kamu sudah keluar dari portal pelanggan.');
     }

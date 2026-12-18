@@ -9,6 +9,25 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Order extends Model
 {
+    // Only public portal routes use this session alias. Authorization is checked separately.
+    public function getPortalKeyAttribute(): string
+    {
+        $key = 'order_links.'.$this->getKey();
+
+        return session()->remember($key, fn () => bin2hex(random_bytes(24)));
+    }
+
+    public function resolveRouteBinding($value, $field = null)
+    {
+        if ($field !== 'portal_key') {
+            return parent::resolveRouteBinding($value, $field);
+        }
+
+        $id = array_search($value, session('order_links', []), true);
+
+        return $id === false ? null : static::find($id);
+    }
+
     public function getRouteKeyName(): string
     {
         return 'code';
@@ -41,6 +60,11 @@ class Order extends Model
     public function attempts(): HasMany
     {
         return $this->hasMany(PaymentAttempt::class);
+    }
+
+    public function canDownloadCustomerDocument(): bool
+    {
+        return ($this->type !== 'paid' || $this->paid_at !== null) && $this->invoice !== null;
     }
 
     public function invoice(): HasOne

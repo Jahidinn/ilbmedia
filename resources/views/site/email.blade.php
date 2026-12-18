@@ -4,6 +4,6 @@
 <strong style="color:#263D63">ILB Media</strong>
 <h1 style="font-size:22px;line-height:1.25;color:#1d3152">{{ $notice->title }}</h1>
 <p>{{ $notice->message }}</p>
-<p>Nomor pesanan <strong>{{ $notice->orderCode }}</strong></p>
+<p>ID transaksi <strong>{{ $notice->orderCode }}</strong></p>
 @if($notice->url)<p><a style="display:inline-block;padding:12px 16px;border-radius:8px;background:#263d63;color:#fff;text-decoration:none" href="{{ $notice->url }}">{{ $notice->url === route('track') ? 'Cek status publikasi' : 'Buka pesanan' }}</a></p>@endif
 </div></body></html>

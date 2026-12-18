@@ -8,27 +8,43 @@ use App\Models\PaymentAttempt;
 use App\Models\Refund;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class PaymentLifecycle
 {
     // Callers hold the order and attempt locks while applying provider state.
     public const ACTIVE = ['creating', 'pending', 'unknown', 'failed_payment'];
 
-    public function reserve(Order $order, string $channel, string $provider, string $mode): array
+    public function reserve(Order $order, string $channel, string $provider, string $mode, ?int $expectedFee = null): array
     {
-        return DB::transaction(function () use ($order, $channel, $provider, $mode) {
+        return DB::transaction(function () use ($order, $channel, $provider, $mode, $expectedFee) {
             $current = Order::query()->lockForUpdate()->findOrFail($order->id);
-            abort_unless($current->type === 'paid' && in_array($current->payment_status, ['pending', 'failed', 'expired'], true), 409);
+            abort_unless($current->access_version === $order->access_version, 404);
+            abort_unless(! $current->paid_at && $current->totals['total'] > 0 && $current->type === 'paid' && in_array($current->payment_status, ['pending', 'failed', 'expired'], true), 409);
             $attempt = $current->attempts()->latest('id')->first();
             if ($attempt && in_array($attempt->status, self::ACTIVE, true)) {
                 return [$attempt, false];
             }
             abort_if(DiscountUsage::where('order_id', $current->id)->where('status', 'released')->exists(), 409, 'Pesanan dengan potongan ini sudah kedaluwarsa. Buat pesanan baru.');
-            abort_if($current->totals['total'] > 10000000, 422, 'Total pesanan melampaui batas pembayaran QRIS.');
+            $fees = null;
+            if ($provider === 'midtrans') {
+                $settings = PaymentFees::settings();
+                $rule = $settings['methods'][$channel];
+                abort_unless(filter_var($rule['enabled'], FILTER_VALIDATE_BOOLEAN), 422);
+                $base = $current->totals['total'] - ($current->totals['payment_fee'] ?? 0);
+                $fees = PaymentFees::method($base, $channel, $rule);
+                $fees['expiry_minutes'] = (int) $settings['expiry_minutes'];
+                if (($expectedFee ?? 0) !== $fees['payment_fee']) {
+                    throw ValidationException::withMessages(['channel' => 'Biaya berubah. Muat ulang untuk meninjau total terbaru.']);
+                }
+                PaymentFees::applyMethod($current, $fees['payment_fee']);
+            }
+            abort_if($current->totals['total'] > 10000000, 422, 'Total pesanan melampaui batas pembayaran aplikasi.');
             $current->update(['payment_status' => 'pending']);
 
             return [$current->attempts()->create([
                 'reference' => (string) Str::uuid(), 'provider' => $provider, 'channel' => $channel, 'mode' => $mode,
+                'settlement_details' => $fees,
                 'amount' => $current->totals['total'], 'status' => 'creating', 'currency' => 'IDR',
             ]), true];
         }, 3);
@@ -53,6 +69,7 @@ class PaymentLifecycle
             return;
         }
 
+        PaymentFees::applyMethod($order, 0);
         $order->update(['payment_status' => 'expired']);
         DiscountUsage::where('order_id', $order->id)->where('status', 'reserved')->update(['status' => 'released']);
         Audit::record('payment.expired', $order, ['attempt' => $attempt->id]);
@@ -61,15 +78,19 @@ class PaymentLifecycle
     public function settle(Order $order, PaymentAttempt $fresh, string $requestId, string $paymentId): void
     {
         $late = DiscountUsage::where('order_id', $order->id)->where('status', 'released')->exists();
-        $status = $order->paid_at ? 'duplicate_paid' : ($late ? 'late_paid_review' : 'paid');
+        $alreadyReceived = $order->paid_at || in_array($order->payment_status, ['late_paid_review', 'refunded'], true);
+        $status = $alreadyReceived ? 'duplicate_paid' : ($late ? 'late_paid_review' : 'paid');
         $fresh->update(['status' => $status, 'request_id' => $requestId, 'payment_id' => $paymentId, 'actions' => null]);
         Audit::record('payment.'.$status, $order, ['attempt' => $fresh->id]);
         if ($status !== 'paid') {
-            if ($late && ! $order->paid_at) {
+            if ($status === 'late_paid_review') {
                 $order->update(['payment_status' => 'late_paid_review']);
             }
 
             return;
+        }
+        if ($fresh->provider === 'midtrans') {
+            PaymentFees::applyMethod($order, $fresh->settlement_details['payment_fee'] ?? 0);
         }
         $order->update(['payment_status' => 'paid', 'paid_at' => now()]);
         $order->invoice()->update(['status' => 'paid']);
@@ -128,6 +149,14 @@ class PaymentLifecycle
                 - intdiv($totals[$component] * $before, $totals['total']);
         }
 
-        return $allocation + ['tax_base' => $after - $before - $allocation['tax'], 'amount' => $amount];
+        foreach (['platform_fee', 'payment_fee'] as $component) {
+            if (! empty($totals[$component])) {
+                $allocation[$component] = intdiv($totals[$component] * $after, $totals['total'])
+                    - intdiv($totals[$component] * $before, $totals['total']);
+            }
+        }
+
+        return $allocation + ['tax_base' => $after - $before - $allocation['tax']
+            - ($allocation['platform_fee'] ?? 0) - ($allocation['payment_fee'] ?? 0), 'amount' => $amount];
     }
 }

@@ -51,7 +51,7 @@ class PackageResource extends Resource
             Textarea::make('description')->label('Deskripsi')->maxLength(2200)->columnSpanFull(),
             TagsInput::make('benefits')->label('Benefit')->nestedRecursiveRules(['string', 'max:180']),
             TagsInput::make('requirements')->label('Persyaratan')->nestedRecursiveRules(['string', 'max:180']),
-            Fields::integer('max_posters', 'Maksimum poster', 20, 1)->required()->default(1),
+            Fields::integer('max_posters', 'Maksimum gambar per konten', 20, 1)->required()->default(1),
             Fields::integer('publication_count', 'Jumlah publikasi', 20, 1)->required()->default(1),
             Toggle::make('allow_schedule_request')->label('Izinkan permintaan jadwal'),
             Toggle::make('requires_verification')->label('Verifikasi paket berbayar'),

@@ -1,5 +1,5 @@
 @if($packages->isNotEmpty())
-@php($comparisonPackages = request()->routeIs('home') ? $packages->sortBy(fn ($item) => $item->type === 'paid') : $packages)
+@php($comparisonPackages = $packages->sortBy(fn ($item) => $item->type === 'paid'))
 <section class="landing-section landing-comparison" id="bandingkan">
     <div class="wrap">
         <details open>
@@ -16,7 +16,7 @@
                     </thead>
                     <tbody>
                         <tr><th scope="row">Jumlah posting</th>@foreach($comparisonPackages as $package)<td>{{ $package->publication_count }}</td>@endforeach</tr>
-                        <tr><th scope="row">Batas poster</th>@foreach($comparisonPackages as $package)<td>{{ $package->max_posters }}</td>@endforeach</tr>
+                        <tr><th scope="row">Gambar per konten</th>@foreach($comparisonPackages as $package)<td>{{ $package->max_posters }}</td>@endforeach</tr>
                         <tr><th scope="row">Screenshot insight</th>@foreach($comparisonPackages as $package)<td>{{ $package->includes_insight ? 'Termasuk' : '—' }}</td>@endforeach</tr>
                         <tr><th scope="row">Ajukan jadwal</th>@foreach($comparisonPackages as $package)<td>{{ $package->allow_schedule_request ? 'Bisa' : '—' }}</td>@endforeach</tr>
                     </tbody>

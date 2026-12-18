@@ -12,7 +12,7 @@
             <section class="detail-group" aria-labelledby="package-benefits">
                 <h2 id="package-benefits">Yang termasuk dalam paket</h2>
                 <ul class="feature-list">
-                    <li><x-ilb-icon name="image" :size="16"/> {{ $package->max_posters }} poster per paket</li>
+                    <li><x-ilb-icon name="image" :size="16"/> {{ $package->max_posters }} gambar per konten</li>
                     <li><x-ilb-icon name="calendar-days" :size="16"/> {{ $package->publication_count }} publikasi</li>
                     @if($package->includes_insight)<li><x-ilb-icon name="layers" :size="16"/> Screenshot insight</li>@endif
                     @foreach($package->benefits ?? [] as $benefit)<li><x-ilb-icon name="check" :size="16"/> {{ $benefit }}</li>@endforeach

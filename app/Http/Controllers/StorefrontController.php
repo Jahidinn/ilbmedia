@@ -110,7 +110,7 @@ class StorefrontController extends Controller
         if ($order && hash_equals($order->customer_snapshot['email'], strtolower($data['email']))) {
             $access->issue($order);
         }
-        $message = 'Jika kode pesanan dan email sesuai, tautan akses akan dikirim. Periksa juga folder spam.';
+        $message = 'Jika ID transaksi dan email sesuai, tautan akses akan dikirim. Periksa juga folder spam.';
 
         return $request->expectsJson() ? response()->json(['message' => $message]) : back()->with('notice', $message);
     }

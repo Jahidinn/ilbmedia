@@ -54,6 +54,7 @@
                 <div data-optional hidden><dt>Potongan promo</dt><dd data-total="promo">Rp0</dd></div>
                 <div data-optional hidden><dt>Potongan voucher</dt><dd data-total="voucher">Rp0</dd></div>
                 <div data-optional hidden><dt>Pajak</dt><dd data-total="tax">Rp0</dd></div>
+                <div data-optional hidden><dt>Biaya platform</dt><dd data-total="platform_fee">Rp0</dd></div>
                 <div class="summary-total"><dt>Total</dt><dd data-total="total">Rp0</dd></div>
             </dl>
             <a class="text-link" href="{{ route('help') }}">Panduan pemesanan</a>

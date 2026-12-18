@@ -6,6 +6,7 @@ use App\Filament\Support\Fields;
 use App\Models\Package;
 use App\Models\Promotion;
 use App\Models\Voucher;
+use App\Services\MidtransMethod;
 use App\Services\Reporting;
 use BackedEnum;
 use Filament\Forms\Components\DatePicker;
@@ -58,7 +59,7 @@ class Reports extends Page
         if (auth()->user()->canDo('finance')) {
             $fields = array_merge($fields, [
                 Select::make('payment_status')->label('Status pembayaran')->options(['paid' => 'Lunas', 'pending' => 'Menunggu', 'expired' => 'Kedaluwarsa', 'refunded' => 'Refund', 'partially_refunded' => 'Refund sebagian', 'no_payment_required' => 'Tanpa pembayaran']),
-                Select::make('channel')->label('Metode pembayaran')->options(['QRIS' => 'QRIS']),
+                Select::make('channel')->label('Metode pembayaran')->options(MidtransMethod::LABELS),
                 Select::make('voucher')->label('Voucher')->options(fn () => Voucher::pluck('code', 'id'))->searchable(),
                 Select::make('promotion')->label('Promo')->options(fn () => Promotion::pluck('name', 'id'))->searchable(),
             ]);
@@ -84,7 +85,7 @@ class Reports extends Page
             'package_id' => 'nullable|integer', 'pic' => 'nullable|integer',
             'type' => ['nullable', Rule::in(['paid', 'free', 'collaboration'])],
             'payment_status' => [Rule::excludeIf(! $finance), 'nullable', 'string', 'max:30'],
-            'channel' => [Rule::excludeIf(! $finance), 'nullable', Rule::in(['QRIS'])],
+            'channel' => [Rule::excludeIf(! $finance), 'nullable', Rule::in(array_keys(MidtransMethod::LABELS))],
             'voucher' => [Rule::excludeIf(! $finance), 'nullable', 'integer'],
             'promotion' => [Rule::excludeIf(! $finance), 'nullable', 'integer'],
         ]);

@@ -14,9 +14,7 @@
         <div class="landing-plan-title">
             <span class="landing-icon"><x-ilb-icon :name="$icon" :size="18"/></span>
             <div>
-                @if(request()->routeIs('home'))
-                    <span class="plan-type">{{ $isPaid ? 'Paid Promote' : 'Media Partner Free' }}</span>
-                @endif
+                <span class="plan-type">{{ $isPaid ? 'Paid Promote' : 'Media Partner Free' }}</span>
                 <h3><a href="{{ route('packages.show', $package) }}">{{ $title }}</a></h3>
             </div>
             @if($package->is_featured)<span class="plan-highlight">Unggulan</span>@endif
@@ -41,7 +39,7 @@
     </header>
     <ul class="landing-benefits" aria-label="Manfaat paket {{ $package->name }}">
         <li><x-ilb-icon name="check" :size="15"/> {{ $package->publication_count }} posting Instagram</li>
-        <li><x-ilb-icon name="check" :size="15"/> Maks. {{ $package->max_posters }} poster</li>
+        <li><x-ilb-icon name="check" :size="15"/> Maks. {{ $package->max_posters }} gambar per konten</li>
         @if(!$isPaid && !$package->description)
             <li><x-ilb-icon name="check" :size="15"/> {{ $package->type === 'free' ? 'Khusus pengikut Instagram ILB Media' : 'Sertakan tautan event Evenverse' }}</li>
         @endif

@@ -19,8 +19,10 @@ use BaconQrCode\Renderer\GDLibRenderer;
 use BaconQrCode\Writer;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use ZipArchive;
 
 class OrderController extends Controller
@@ -43,10 +45,18 @@ class OrderController extends Controller
     public function pay(Request $request, Order $order)
     {
         $this->access->authorize($request, $order);
-        $data = $request->validate(['channel' => ['required', 'string', 'max:25']]);
+        $data = $request->validate(['channel' => ['required', 'string', 'max:25'], 'payment_fee' => ['nullable', 'integer', 'min:0']]);
         $active = $order->attempts()->latest('id')->first();
         $driver = $active && in_array($active->status, PaymentLifecycle::ACTIVE, true) ? $active : null;
-        $this->payments->driver($driver)->start($order, $data['channel']);
+        $gateway = $this->payments->driver($driver);
+        if ($gateway instanceof Midtrans) {
+            $gateway->start($order, $data['channel'], $data['payment_fee'] ?? null);
+        } else {
+            $gateway->start($order, $data['channel']);
+        }
+        if ($request->expectsJson()) {
+            return $this->show($request, $order->refresh());
+        }
 
         return redirect()->route('orders.show', $order);
     }
@@ -56,10 +66,27 @@ class OrderController extends Controller
         $this->access->authorize($request, $order);
         $attempt = $order->attempts()->latest('id')->first();
 
+        // Webhooks are primary. Limit fallback checks across tabs and devices.
+        if ($order->payment_status === 'pending' && $attempt?->provider === 'midtrans'
+            && $attempt->status === 'pending' && $attempt->created_at->lte(now()->subSeconds(10))
+            && Cache::add('midtrans:status:'.$attempt->reference, true, 10)) {
+            try {
+                $this->payments->driver($attempt)->reconcile($attempt);
+            } catch (HttpException $exception) {
+                if (! in_array($exception->getStatusCode(), [502, 503], true)) {
+                    throw $exception;
+                }
+            }
+            $order->refresh();
+            $attempt->refresh();
+        }
+
         return [
+            'channels' => $this->payments->driver()->channels(),
             'payment_status' => $order->payment_status,
             'order_status' => $order->status,
             'attempt_status' => $attempt?->status,
+            'expires_at' => $attempt?->status === 'pending' ? ($attempt->settlement_details['expires_at'] ?? null) : null,
             'payment_ready' => $attempt?->status === 'pending' && ! empty($attempt->actions),
         ];
     }
@@ -69,6 +96,8 @@ class OrderController extends Controller
         $this->access->authorize($request, $order);
         $attempt = $order->attempts()->latest('id')->firstOrFail();
         abort_unless($order->payment_status === 'pending' && $attempt->status === 'pending' && $attempt->actions, 404);
+
+        abort_if(($attempt->settlement_details['expires_at'] ?? PHP_INT_MAX) <= now()->timestamp, 410);
 
         $png = $attempt->provider === 'midtrans'
             ? app(Midtrans::class)->qr($attempt)
@@ -105,26 +134,29 @@ class OrderController extends Controller
     {
         $this->customerItem($request, $order, $item);
         $data = $request->validate(['files' => ['required', 'array', 'min:1', 'max:20'], 'files.*' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:'.config('ilb.max_file_kb')]]);
-        $this->media->posters($item, $data['files']);
+        $publication = $request->has('publication') ? $request->integer('publication') : null;
+        $this->media->posters($item, $data['files'], $publication);
 
-        return $request->expectsJson() ? $this->files($order, $item) : back()->with('notice', 'Poster ditambahkan.');
+        return $request->expectsJson() ? $this->files($order, $item, $publication) : back()->with('notice', 'Poster ditambahkan.');
     }
 
     public function delete(Request $request, Order $order, OrderItem $item, MediaFile $file)
     {
         $this->customerItem($request, $order, $item);
-        $this->media->remove($item, $file);
+        $publication = $request->has('publication') ? $request->integer('publication') : null;
+        $this->media->remove($item, $file, $publication);
 
-        return $this->files($order, $item);
+        return $this->files($order, $item, $publication);
     }
 
     public function sort(Request $request, Order $order, OrderItem $item)
     {
         $this->customerItem($request, $order, $item);
         $data = $request->validate(['ids' => ['required', 'array', 'max:20'], 'ids.*' => ['integer', 'distinct']]);
-        $this->media->sort($item, $data['ids']);
+        $publication = $request->has('publication') ? $request->integer('publication') : null;
+        $this->media->sort($item, $data['ids'], $publication);
 
-        return $this->files($order, $item);
+        return $this->files($order, $item, $publication);
     }
 
     public function duplicate(Request $request, Order $order, OrderItem $item)
@@ -136,6 +168,17 @@ class OrderController extends Controller
         return $this->files($order, $item->refresh()) + ['caption' => $item->caption, 'notes' => $item->customer_notes];
     }
 
+    public function contentMode(Request $request, Order $order, OrderItem $item)
+    {
+        $this->customerItem($request, $order, $item);
+        $data = $request->validate(['mode' => ['required', 'in:shared,separate']]);
+        $this->workflow->contentMode($item, $data['mode']);
+
+        return $request->expectsJson()
+            ? response()->json(['html' => view('orders.portal', $this->portalData($order->refresh()))->render()])
+            : back()->with('notice', 'Pilihan materi tersimpan.');
+    }
+
     public function publicationMaterials(Request $request, Order $order, OrderItem $item, Publication $publication)
     {
         $this->customerItem($request, $order, $item);
@@ -143,7 +186,7 @@ class OrderController extends Controller
         $data = $request->validate([
             'caption_override' => ['nullable', 'string', 'max:2200'],
             'participant_handle' => ['nullable', 'regex:/^@?[a-zA-Z0-9._]{1,30}$/D'],
-            'poster_mode' => ['required', 'in:all,select'],
+            'poster_mode' => ['required', 'in:all,select,gallery'],
             'poster_ids' => ['exclude_unless:poster_mode,select', 'required', 'array', 'max:20'],
             'poster_ids.*' => ['integer', 'distinct'],
         ]);
@@ -201,7 +244,9 @@ class OrderController extends Controller
     {
         $this->customerItem($request, $order, $item);
 
-        return $this->zip($item);
+        $publication = $request->filled('publication') ? $item->publications()->findOrFail($request->integer('publication')) : null;
+
+        return $this->zip($item, $publication);
     }
 
     public function adminZip(Request $request, OrderItem $item)
@@ -218,7 +263,7 @@ class OrderController extends Controller
 
     private function zip(OrderItem $item, ?Publication $publication = null)
     {
-        $files = $publication ? $publication->postersForPosting() : $item->files()->get();
+        $files = $publication ? $publication->postersForPosting() : $item->activeFiles();
         abort_if($files->isEmpty(), 404);
 
         return response()->streamDownload(function () use ($files) {
@@ -245,8 +290,9 @@ class OrderController extends Controller
             abort_unless($request->user()->canDo('finance'), 403);
         } else {
             $this->access->authorize($request, $order);
+            abort_unless($order->canDownloadCustomerDocument(), 404);
         }
-        $invoice = $order->invoice()->firstOrFail();
+        $invoice = $order->invoice ?? abort(404);
         $order->load('items');
         $attempt = $order->attempts()->where('status', 'paid')->first();
         $refunded = $attempt?->refunds()->where('status', 'succeeded')->sum('amount') ?? 0;
@@ -324,9 +370,13 @@ class OrderController extends Controller
         abort_unless($order->id === $item->order_id, 404);
     }
 
-    private function files(Order $order, OrderItem $item): array
+    private function files(Order $order, OrderItem $item, ?int $publication = null): array
     {
-        return ['files' => $item->files()->get()->map(fn ($file) => [
+        $item->refresh();
+        $files = $publication ? $item->publications()->findOrFail($publication)->postersForPosting()
+            : ($item->content_mode === 'shared' ? $item->activeFiles() : $item->files()->get());
+
+        return ['files' => $files->map(fn ($file) => [
             'id' => $file->id, 'preview' => route('orders.file', [$order, $file, 'preview' => 1]),
             'original' => route('orders.file', [$order, $file, 'inline' => 1]), 'download' => route('orders.file', [$order, $file]),
         ])->all()];

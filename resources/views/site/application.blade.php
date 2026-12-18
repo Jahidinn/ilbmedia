@@ -7,7 +7,7 @@
         <p>Admin akan memeriksa pengajuan sebelum kamu dapat mengirim poster dan caption.</p>
         @if($package->requirements)<h2>Persyaratan</h2><ul class="feature-list">@foreach($package->requirements as $requirement)<li><x-ilb-icon name="check"/> {{ $requirement }}</li>@endforeach</ul>@endif
     </div>
-    <form action="{{ route('checkout.place') }}" method="post" class="panel form">
+    <form data-application action="{{ route('checkout.place') }}" method="post" class="panel form">
         @csrf
         <input type="hidden" name="checkout_key" value="{{ $checkoutKey }}"><input type="hidden" name="type" value="{{ $package->type }}"><input type="hidden" name="package_id" value="{{ $package->id }}">
         <div class="identity-grid">@include('site.identity-fields')</div>
@@ -22,6 +22,7 @@
             <label>Tautan event Evenverse<input name="evenverse_url" type="url" value="{{ old('evenverse_url') }}" required></label>
         @endif
         <label class="check"><input name="terms" type="checkbox" value="1" required @checked(old('terms'))> Saya setuju data ini digunakan untuk memproses pengajuan.</label>
+        <div class="form-feedback" role="status"></div>
         <button class="button primary">Kirim pengajuan <x-ilb-icon name="arrow-right" :size="17"/></button>
     </form>
 </div></section>

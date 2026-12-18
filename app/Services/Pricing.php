@@ -113,8 +113,11 @@ class Pricing
         }
         unset($row);
 
+        $base = array_sum(array_column($rows, 'total'));
+        $platform = PaymentFees::amount($base, PaymentFees::settings()['platform']);
+        PaymentFees::allocate($rows, 'platform_fee', $platform);
         $totals = [];
-        foreach (['unit', 'promo', 'voucher', 'tax_base', 'tax', 'total', 'publications'] as $field) {
+        foreach (['unit', 'promo', 'voucher', 'tax_base', 'tax', 'platform_fee', 'total', 'publications'] as $field) {
             $totals[$field] = array_sum(array_column($rows, $field));
         }
 

@@ -1,53 +1,33 @@
 name: ilbmedia
 
-x-web: &web
-  image: ilbmedia-app:${APP_IMAGE_TAG:-local}
-  env_file: .env
-  volumes:
-    - private:/var/www/html/storage/app/private
-    - public:/var/www/html/storage/app/public
-  restart: unless-stopped
-  logging:
-    driver: json-file
-    options:
-      max-size: "10m"
-      max-file: "3"
-  depends_on:
-    mysql:
-      condition: service_healthy
-    redis:
-      condition: service_healthy
-
 services:
   app:
-    <<: *web
+    image: ilbmedia-app:${APP_IMAGE_TAG:-local}
+    env_file: .env
+    volumes:
+      - private:/var/www/html/storage/app/private
+      - public:/var/www/html/storage/app/public
+    restart: unless-stopped
+    stop_grace_period: 120s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     build:
       context: .
     expose:
       - "8080"
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/up"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/up >/dev/null && healthcheck-horizon && healthcheck-schedule"]
       interval: 15s
       timeout: 4s
       retries: 8
-      start_period: 25s
-  queue:
-    <<: *web
-    command: ["php", "artisan", "horizon"]
-    stop_grace_period: 120s
-    healthcheck:
-      test: ["CMD", "healthcheck-horizon"]
-      interval: 30s
-      timeout: 8s
-      retries: 5
-  scheduler:
-    <<: *web
-    command: ["php", "artisan", "schedule:work", "--no-interaction"]
-    healthcheck:
-      test: ["CMD", "healthcheck-schedule"]
-      interval: 30s
-      timeout: 8s
-      retries: 5
       start_period: 70s
   mysql:
     image: mysql:8.4

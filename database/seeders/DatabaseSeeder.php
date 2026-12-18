@@ -56,11 +56,11 @@ class DatabaseSeeder extends Seeder
         ]);
         $this->content('help', 'Pemesanan', [
             'Cara memilih paket' => "1. Buka bagian Paket publikasi.\n2. Bandingkan jumlah poster, posting, dan benefit.\n3. Tambahkan paket berbayar ke keranjang atau buka formulir pengajuan paket Free dan Kolaborasi.",
-            'Cara memesan tanpa akun' => "1. Buka keranjang dan lanjut isi data.\n2. Isi nama, email aktif, WhatsApp, dan nama event.\n3. Lanjut ke pembayaran. Simpan kode pesanan dari halaman detail.",
+            'Cara memesan tanpa akun' => "1. Buka keranjang dan lanjut isi data.\n2. Isi nama, email aktif, WhatsApp, dan nama event.\n3. Lanjut ke pembayaran. Simpan ID transaksi dari halaman detail.",
             'Cara membeli beberapa paket' => "1. Tambahkan atau kurangi jumlah setiap paket di keranjang.\n2. Isi data event per unit. Gunakan tombol salin jika event sama.\n3. Selesaikan satu pembayaran untuk pesanan tersebut.",
-            'Cara melakukan pembayaran' => "1. Buka detail pesanan dan lihat total yang harus dibayar.\n2. Jika QRIS tersedia, buat kode pembayaran lalu pindai.\n3. Tunggu status terverifikasi sebelum mengirim materi.",
+            'Cara melakukan pembayaran' => "1. Buka detail pesanan dan lihat total yang harus dibayar.\n2. Pilih metode pembayaran yang tersedia lalu ikuti instruksi di halaman pesanan.\n3. Tunggu status terverifikasi sebelum mengirim materi.",
             'Cara menggunakan voucher' => "1. Masukkan kode pada ringkasan pesanan.\n2. Untuk voucher personal, isi email dan WhatsApp yang sesuai.\n3. Pilih Terapkan voucher dan periksa total.",
-            'Cara cek pesanan' => "1. Buka Cek pesanan.\n2. Masukkan kode pesanan dan email.\n3. Buka tautan dari email untuk melihat status setiap event.",
+            'Cara cek pesanan' => "1. Buka Cek pesanan.\n2. Masukkan ID transaksi dan email.\n3. Buka tautan dari email untuk melihat status setiap event.",
             'Cara mendapatkan link akses' => "1. Minta tautan melalui Cek pesanan.\n2. Periksa kotak masuk dan spam.\n3. Buka email terbaru dan pilih Buka pesanan. Minta tautan baru jika tautan lama tidak berlaku.",
         ]);
         $this->content('help', 'Materi dan jadwal', [
@@ -79,8 +79,8 @@ class DatabaseSeeder extends Seeder
             'Cara melihat insight' => "1. Buka slot posting pada paket yang menyertakan insight.\n2. Jika hasil sudah terbit, pilih gambar untuk melihat ukuran asli.\n3. Unduh screenshot bila diperlukan.",
         ]);
         $this->content('help', 'Bantuan', [
-            'Cara menghubungi admin' => "1. Buka Kontak atau bagian Bantuan pesanan.\n2. Pilih kanal yang tersedia.\n3. Berikan kode pesanan dan nama event agar tim bisa membantu.",
-            'Solusi masalah umum' => 'Jika tautan kedaluwarsa, minta yang baru. Jika unggahan gagal, periksa tipe dan ukuran gambar. Jika pembayaran belum berubah, tunggu beberapa saat lalu hubungi admin dengan kode pesanan.',
+            'Cara menghubungi admin' => "1. Buka Kontak atau bagian Bantuan pesanan.\n2. Pilih kanal yang tersedia.\n3. Berikan ID transaksi dan nama event agar tim bisa membantu.",
+            'Solusi masalah umum' => 'Jika tautan kedaluwarsa, minta yang baru. Jika unggahan gagal, periksa tipe dan ukuran gambar. Jika pembayaran belum berubah, tunggu beberapa saat lalu hubungi admin dengan ID transaksi.',
         ]);
         $this->content('admin_guide', 'Operasional', [
             'Verifikasi dan review materi' => "1. Buka Semua item pesanan dan pilih filter antrean.\n2. Gunakan Detail untuk memeriksa profil Instagram atau tautan Evenverse.\n3. Setujui atau tolak pengajuan dengan alasan.\n4. Untuk Review materi, buka poster serta caption dan pilih Setujui materi atau Minta perbaikan.",

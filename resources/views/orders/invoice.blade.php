@@ -40,7 +40,7 @@ td,th { vertical-align:top; text-align:left; }
 <h2>{{ $issuer['name'] ?? 'ILB Media' }}</h2>
 @foreach(['legal_name','address','website','instagram','email','whatsapp'] as $field)@if(!empty($issuer[$field]))<p>{{ $issuer[$field] }}</p>@endif @endforeach
 @if(!empty($issuer['npwp']))<p>NPWP {{ $issuer['npwp'] }}</p>@endif
-</td><td class="right"><h1>{{ $receipt ? 'BUKTI PENGAJUAN' : ($issuer['title'] ?? 'INVOICE') }}</h1><p><strong>{{ $invoice->number }}</strong></p><p>Pesanan {{ $order->code }}</p><p>Terbit {{ $money::date($invoice->created_at) }}</p>@if($order->paid_at)<p>Dibayar {{ $money::date($order->paid_at) }}</p>@endif<p>Status {{ $money::status($receipt ? $order->status : $invoice->status) }}</p></td>
+</td><td class="right"><h1>{{ $receipt ? 'BUKTI PENGAJUAN' : ($issuer['title'] ?? 'INVOICE') }}</h1><p><strong>{{ $invoice->number }}</strong></p><p>ID transaksi {{ $order->code }}</p><p>Terbit {{ $money::date($invoice->created_at) }}</p>@if($order->paid_at)<p>Dibayar {{ $money::date($order->paid_at) }}</p>@endif<p>Status {{ $money::status($receipt ? $order->status : $invoice->status) }}</p></td>
 </tr></table>
 <div class="recipient"><strong>{{ $receipt ? 'Pemohon' : 'Ditagihkan kepada' }}</strong><p>{{ $order->customer_snapshot['name'] }}</p><p>{{ $order->customer_snapshot['email'] }} · {{ $order->customer_snapshot['whatsapp'] }}</p></div>
 <table class="lines"><thead><tr><th>Layanan</th><th class="right">Jumlah</th><th class="right">Harga satuan</th><th class="right">Subtotal</th></tr></thead><tbody>
@@ -53,6 +53,9 @@ td,th { vertical-align:top; text-align:left; }
 @if($subtotal['promo'])<tr><td>Potongan promo</td><td class="right">−{{ $money::rupiah($subtotal['promo']) }}</td></tr>@endif
 @if($subtotal['voucher'])<tr><td>Potongan voucher</td><td class="right">−{{ $money::rupiah($subtotal['voucher']) }}</td></tr>@endif
 @if($subtotal['tax'] && ($issuer['show_tax'] ?? true))<tr><td>Dasar perhitungan</td><td class="right">{{ $money::rupiah($subtotal['tax_base']) }}</td></tr><tr><td>Pajak</td><td class="right">{{ $money::rupiah($subtotal['tax']) }}</td></tr>@endif
+@foreach(['platform_fee'=>'Biaya platform', 'payment_fee'=>'Biaya pembayaran'] as $key=>$label)
+@if(!empty($subtotal[$key]))<tr><td>{{ $label }}</td><td class="right">{{ $money::rupiah($subtotal[$key]) }}</td></tr>@endif
+@endforeach
 <tr class="grand"><td>Total</td><td class="right">{{ $money::rupiah($subtotal['total']) }}</td></tr>
 <tr><td>Dibayar</td><td class="right">{{ $money::rupiah($paid) }}</td></tr>
 @if($refunded)<tr><td>Dikembalikan</td><td class="right">{{ $money::rupiah($refunded) }}</td></tr>@endif
@@ -60,7 +63,7 @@ td,th { vertical-align:top; text-align:left; }
 </table>
 @if($receipt)<p>Dokumen ini mencatat penerimaan pengajuan. Status persetujuan dapat diperiksa di detail pesanan.</p>@endif
 @if(!$receipt && $due && !empty($issuer['payment_information']))<p>{{ $issuer['payment_information'] }}</p>@endif
-@if($attempt)<p>Metode {{ $attempt->channel }} · Ref. {{ $attempt->payment_id }}</p>@endif
+@if($attempt)<p>Metode {{ \App\Services\MidtransMethod::LABELS[$attempt->channel] ?? $attempt->channel }} · Ref. {{ $attempt->payment_id }}</p>@endif
 @if(!empty($issuer['notes']))<p>{{ $issuer['notes'] }}</p>@endif
 @foreach(['signature' => 'Tanda tangan', 'stamp' => 'Stempel'] as $key => $label)
     @php($seal = !empty($issuer[$key]) && str_starts_with($issuer[$key], 'invoice-seals/') ? \Illuminate\Support\Facades\Storage::disk('local')->path($issuer[$key]) : null)

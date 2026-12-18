@@ -42,6 +42,9 @@ class Workflow
     {
         $this->updateItem($item, function (OrderItem $fresh) use ($approved, $reason) {
             abort_unless($fresh->status !== 'cancelled' && $fresh->verification_status === 'pending', 409);
+            if (! $approved && blank($reason)) {
+                throw ValidationException::withMessages(['reason' => 'Jelaskan alasan penolakan pengajuan.']);
+            }
             $fresh->update(['verification_status' => $approved ? 'approved' : 'rejected', 'review_notes' => $reason]);
             $this->event($fresh, $approved ? 'verification.approved' : 'verification.rejected', $approved ? 'Pengajuan disetujui' : 'Pengajuan ditolak', $reason);
         });
@@ -68,18 +71,25 @@ class Workflow
     {
         $this->updateItem($item, function (OrderItem $fresh) {
             abort_unless($this->canEdit($fresh), 403);
-            $slots = $fresh->publications()->get();
+            $this->initializeContent($fresh);
+            $slots = $fresh->publications;
+            if ($slots->isEmpty() || $slots->count() !== (int) $fresh->package_snapshot['publication_count']) {
+                throw ValidationException::withMessages(['files' => 'Jumlah posting tidak sesuai paket. Hubungi admin.']);
+            }
             $fresh->load('files');
             foreach ($slots as $slot) {
                 $slot->setRelation('item', $fresh);
+                if ($slot->postersForPosting()->count() > $fresh->package_snapshot['max_posters']) {
+                    throw ValidationException::withMessages(['files' => "Kuota gambar posting ke-{$slot->sequence} terlampaui."]);
+                }
                 if (blank($slot->captionForPosting()) || $slot->postersForPosting()->isEmpty()) {
                     throw ValidationException::withMessages(['caption' => "Lengkapi caption dan minimal satu poster untuk posting ke-{$slot->sequence}."]);
                 }
             }
             $fresh->update(['material_status' => 'under_review']);
             $submission = [
-                'caption' => $fresh->caption, 'notes' => $fresh->customer_notes,
-                'file_ids' => $fresh->files()->pluck('id')->all(),
+                'caption' => $fresh->separateContent() ? null : $fresh->caption, 'notes' => $fresh->customer_notes,
+                'file_ids' => $fresh->activeFiles()->modelKeys(),
                 'requests' => $slots->map(fn (Publication $slot) => [
                     'sequence' => $slot->sequence, 'requested_at' => $slot->requested_at, 'request_notes' => $slot->request_notes,
                     'caption' => $slot->captionForPosting(), 'file_ids' => $slot->postersForPosting()->modelKeys(),
@@ -110,12 +120,65 @@ class Workflow
         });
     }
 
+    // Called under the item lock. The first gallery also supplies the shared mode.
+    public function initializeContent(OrderItem $item): void
+    {
+        if ($item->content_mode !== null || $item->publications->count() < 2) {
+            return;
+        }
+        $separate = $item->separateContent();
+        $slots = $item->publications;
+        $empty = $slots->every(fn ($slot) => $slot->poster_ids === []);
+        foreach ($slots as $slot) {
+            $slot->setRelation('item', $item);
+            $ids = $separate || $slot->sequence === 1 ? $slot->postersForPosting()->modelKeys() : [];
+            $caption = $slot->caption_override;
+            if ($separate && (! $empty || $slot->sequence === 1)) {
+                $caption ??= $item->caption;
+            }
+            $slot->update(['poster_ids' => $ids, 'caption_override' => $caption]);
+        }
+        $item->update(['content_mode' => $separate ? 'separate' : 'shared']);
+    }
+
+    public function contentMode(OrderItem $item, string $mode): void
+    {
+        $this->updateItem($item, function (OrderItem $fresh) use ($mode) {
+            abort_unless($this->canEdit($fresh), 403);
+            $slots = $fresh->publications;
+            abort_if($slots->count() < 2 || $slots->whereIn('status', ['published', 'cancelled'])->isNotEmpty(), 409);
+            $this->initializeContent($fresh);
+            if ($mode === $fresh->content_mode) {
+                return;
+            }
+            if ($mode === 'shared') {
+                $fresh->caption = $slots->first()->caption_override;
+            } else {
+                $slots->first()->update(['caption_override' => $fresh->caption]);
+            }
+            $fresh->update(['content_mode' => $mode]);
+        });
+    }
+
     public function publicationMaterials(OrderItem $item, Publication $publication, array $data): void
     {
         $this->updateItem($item, function (OrderItem $fresh) use ($publication, $data) {
             abort_unless($this->canEdit($fresh), 403);
             $slot = $fresh->publications()->lockForUpdate()->findOrFail($publication->id);
             abort_if(in_array($slot->status, ['published', 'cancelled'], true), 409);
+            if ($fresh->publications->count() > 1) {
+                $this->initializeContent($fresh);
+                abort_unless($data['poster_mode'] === 'gallery', 422);
+                abort_if(isset($data['caption_override']) && ! $fresh->separateContent(), 409);
+                $changes = ['participant_handle' => isset($data['participant_handle']) ? strtolower(ltrim($data['participant_handle'], '@')) : null];
+                if ($fresh->separateContent()) {
+                    $changes['caption_override'] = $data['caption_override'] ?? null;
+                }
+                $slot->update($changes);
+
+                return;
+            }
+            abort_if($data['poster_mode'] === 'gallery', 422);
             $ids = $data['poster_mode'] === 'select' ? array_map('intval', $data['poster_ids'] ?? []) : null;
             if ($ids !== null && (empty($ids) || array_diff($ids, $fresh->files()->pluck('id')->all()))) {
                 throw ValidationException::withMessages(['poster_ids' => 'Pilih minimal satu poster dari item ini.']);
@@ -169,6 +232,15 @@ class Workflow
         $settings = $this->scheduleSettings();
         $at = $this->validateTime($data['date'], $data['time'], $slot, $settings);
         $this->checkCapacity($at, $slot, $settings);
+    }
+
+    public function scheduleOptions(): array
+    {
+        $settings = $this->scheduleSettings();
+
+        return array_intersect_key($settings, array_flip(['opens', 'closes', 'interval', 'days', 'holidays'])) + [
+            'earliest' => now(config('ilb.timezone'))->addHours((int) $settings['lead_hours'])->format('Y-m-d H:i:s'),
+        ];
     }
 
     private function scheduleSettings(): array

@@ -11,6 +11,14 @@ use Illuminate\Support\Str;
 
 class AdminSessions
 {
+    public function canOpenDashboard(Request $request): bool
+    {
+        $user = $request->user('web');
+
+        return $user?->canAccessPanel(\Filament\Facades\Filament::getPanel('admin'))
+            && $this->active($user)->where('session_hash', $this->hash($request))->exists();
+    }
+
     public function register(Request $request): bool
     {
         $user = $request->user();

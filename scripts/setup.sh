@@ -25,10 +25,10 @@ fill_secret APP_KEY "base64:$(openssl rand -base64 32)"
 dc config -q
 dc build app
 dc up -d --wait --wait-timeout 180 mysql redis
-dc run --rm --no-deps app php artisan migrate --force --seed
+dc run --rm --no-deps --entrypoint php app artisan migrate --force --seed
 dc up -d --wait --wait-timeout 240
 dc exec app php artisan ilb:admin:create --if-none
-dc exec queue php artisan horizon:status
-dc exec scheduler php artisan schedule:list
+dc exec app healthcheck-horizon
+dc exec app php artisan schedule:list
 bash scripts/healthcheck.sh
 printf 'Aplikasi tersedia di %s\n' "$(env_value APP_URL)"

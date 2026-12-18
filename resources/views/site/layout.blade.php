@@ -10,12 +10,13 @@
     $customerSignedIn = session('customer_portal.expires', 0) >= now()->timestamp;
     $ordersUrl = route($customerSignedIn ? 'customer.account' : 'track');
     $ordersLabel = $customerSignedIn ? 'Publikasi saya' : 'Cek status publikasi';
+    $adminSignedIn = app(\App\Services\AdminSessions::class)->canOpenDashboard(request());
     $activeCart = request()->routeIs('cart','checkout','checkout.place');
     $pageTitle = trim($__env->yieldContent('title'));
     $description = $seo['description'] ?? 'Layanan media partner Instagram untuk lomba, beasiswa, dan event.';
 @endphp
 <!doctype html>
-<html lang="id" class="{{ request()->routeIs('home') ? 'ilb-home' : 'ilb-midnight' }}">
+<html lang="id" class="ilb-site {{ request()->routeIs('home') ? 'ilb-home' : 'ilb-inner' }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -49,6 +50,11 @@
         </nav>
         <div class="nav-actions">
             <a class="cart-link" href="{{ route('cart') }}" aria-label="Keranjang" @if($activeCart) aria-current="page" @endif><x-ilb-icon name="shopping-bag"/><span data-cart-count hidden>0</span></a>
+            @if($adminSignedIn)
+                <a class="button outline nav-dashboard" href="{{ \App\Filament\Pages\Overview::getUrl(panel: 'admin') }}">
+                    <x-ilb-icon name="layout-dashboard" :size="16"/> Dashboard
+                </a>
+            @endif
             <a class="button primary nav-cta" href="{{ $ordersUrl }}" @if($activeOrders) aria-current="page" @endif>{{ $customerSignedIn ? $ordersLabel : 'Cek status' }} <x-ilb-icon name="arrow-right" :size="16"/></a>
             <button class="icon-button mobile-menu" type="button" x-ref="mobileMenuButton" @click="$refs.mobileDrawer.showModal(); menu = true" :aria-expanded="menu" aria-controls="mobile-drawer" aria-label="Menu navigasi"><x-ilb-icon name="menu"/></button>
         </div>
@@ -95,7 +101,9 @@
         <div class="footer-links"><strong>ILB Media</strong><a href="{{ route('contact') }}" @if(request()->routeIs('contact')) aria-current="page" @endif>Kontak</a><a href="https://www.instagram.com/{{ rawurlencode(ltrim($contact['instagram'] ?? 'info.lomba.beasiswa','@')) }}/">Instagram <x-ilb-icon name="arrow-up-right" :size="14"/></a>
             @if(\App\Models\ContentEntry::where('kind','terms')->where('published',true)->exists())<a href="{{ route('terms') }}">Syarat dan ketentuan</a>@endif
             @if(\App\Models\ContentEntry::where('kind','privacy')->where('published',true)->exists())<a href="{{ route('privacy') }}">Kebijakan privasi</a>@endif
-            <a class="button outline footer-admin-login" href="{{ route('filament.admin.auth.login') }}"><x-ilb-icon name="arrow-up-right" :size="16"/> Login admin</a>
+            @unless($adminSignedIn)
+                <a class="button outline footer-admin-login" href="{{ route('filament.admin.auth.login') }}"><x-ilb-icon name="arrow-up-right" :size="16"/> Login admin</a>
+            @endunless
         </div>
     </div>
     <div class="wrap footer-bottom"><span>© {{ now(config('ilb.timezone'))->year }} {{ $name }}</span><span>Indonesia · WIB</span></div>

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-command -v timeout >/dev/null || { echo 'Jalankan pengujian dengan GNU coreutils timeout.' >&2; exit 2; }
+
 temp_dir=$(mktemp -d)
 server=
 cleanup() {
@@ -20,7 +20,14 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-limit() { timeout --kill-after=5s "$@"; }
+limit() {
+    if command -v timeout >/dev/null; then
+        timeout --kill-after=5s "$@"
+    else
+        # macOS ships Perl without GNU timeout. Durations here use seconds or minutes.
+        perl -e 'my $t = shift; $t =~ /^(\d+)([sm])$/ or die; alarm($1 * ($2 eq "m" ? 60 : 1)); exec @ARGV or die $!' "$@"
+    fi
+}
 port="${ILB_BROWSER_PORT:-8010}"
 [[ "$port" =~ ^[0-9]{4,5}$ && $port -ge 1024 && $port -le 65535 ]] || { echo 'Port uji salah.' >&2; exit 2; }
 
@@ -31,6 +38,7 @@ export APP_CONFIG_CACHE="$temp_dir/config.php" APP_ROUTES_CACHE="$temp_dir/route
 export VIEW_COMPILED_PATH="$temp_dir/views" ILB_PRIVATE_ROOT="$temp_dir/private"
 export CACHE_STORE=array MAIL_MAILER=array QUEUE_CONNECTION=sync
 export SESSION_DRIVER=file
+export ILB_PAYMENT_PROVIDER=midtrans MIDTRANS_MODE=test MIDTRANS_TEST_KEY=browser-fixture MIDTRANS_CHANNELS=QRIS,BCA_VA,BNI_VA,BRI_VA,CIMB_VA,PERMATA_VA,MANDIRI_BILL,GOPAY,SHOPEEPAY
 export ILB_BROWSER_ADMIN_EMAIL="browser@example.test"
 export APP_KEY ILB_BROWSER_ADMIN_PASSWORD
 APP_KEY="$(limit 5s php -r 'echo "base64:".base64_encode(random_bytes(32));')"

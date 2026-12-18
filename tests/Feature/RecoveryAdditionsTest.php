@@ -76,8 +76,8 @@ class RecoveryAdditionsTest extends TestCase
         ]);
         $this->assertMatchesRegularExpression('~^APP/ILB/\d{4}/\d{6}$~', $order->invoice()->sole()->number);
         $this->withSession(['orders.'.$order->id => ['expires' => now()->addMinute()->timestamp, 'version' => 1]])
-            ->get('/orders/'.$order->code)->assertOk()->assertSee('Unduh bukti pengajuan PDF');
-        $this->get('/orders/'.$order->code.'/invoice')->assertOk()->assertHeader('content-type', 'application/pdf');
+            ->get(route('orders.show', $order))->assertOk()->assertSee('Unduh bukti pengajuan PDF');
+        $this->get(route('orders.invoice', $order))->assertOk()->assertHeader('content-type', 'application/pdf');
 
         app(Workflow::class)->cancel($order->items()->sole(), 'Pengajuan ditarik');
         $this->assertSame('cancelled', $order->refresh()->status);

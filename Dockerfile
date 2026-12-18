@@ -1,31 +1,87 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1.7
+
+# Gunakan image PHP yang sama untuk Composer dan runtime.
 ARG PHP_IMAGE=serversideup/php:8.4-fpm-nginx@sha256:1f3d6b8cb5479cae1406be3bdfb97e2061d7bfac977ae9d63c9e1ac1e047d7ae
-FROM ${PHP_IMAGE} AS base
+
+# ---------------------------------------------------------------------------
+# PHP dasar dengan ekstensi Laravel, Filament, dan Horizon
+# ---------------------------------------------------------------------------
+FROM ${PHP_IMAGE} AS php-base
+
 USER root
 RUN install-php-extensions bcmath gd intl pcntl redis zip
 COPY docker/php.ini /usr/local/etc/php/conf.d/zz-ilb.ini
+
 WORKDIR /var/www/html
+RUN chown www-data:www-data /var/www/html
+USER www-data
 
-FROM base AS php-build
+# ---------------------------------------------------------------------------
+# Tahap 1 — Dependensi Composer
+# ---------------------------------------------------------------------------
+FROM php-base AS vendor
+
+# Perubahan kode aplikasi tidak membatalkan cache instalasi paket.
+COPY --chown=www-data:www-data composer.json composer.lock ./
+RUN composer install \
+        --no-dev \
+        --no-interaction \
+        --prefer-dist \
+        --no-scripts \
+        --no-autoloader
+
+# ---------------------------------------------------------------------------
+# Tahap 2 — Node.js dan npm untuk build serta docker compose exec app
+# ---------------------------------------------------------------------------
+FROM node:24-bookworm-slim AS node
+
+# ---------------------------------------------------------------------------
+# Tahap 3 — Runtime PHP-FPM, NGINX, Horizon, dan scheduler
+# ---------------------------------------------------------------------------
+FROM php-base AS app
+
+# Caddy menangani HTTPS. Skrip deployment mengatur migrasi.
+ENV SSL_MODE=off \
+    NGINX_CLIENT_MAX_BODY_SIZE=48M \
+    PHP_OPCACHE_ENABLE=1 \
+    AUTORUN_ENABLED=false
+
+USER root
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+
+# Daftarkan kedua proses Laravel ke supervisor S6 milik ServerSideUp.
+COPY --chmod=755 docker/s6/ /etc/s6-overlay/s6-rc.d/
+RUN set -eu; \
+    cd /etc/s6-overlay; \
+    mkdir -p user-bundles.d/user/contents.d; \
+    for service in horizon scheduler; do \
+        mkdir -p "s6-rc.d/$service/dependencies.d"; \
+        touch "s6-rc.d/$service/dependencies.d/base" "user-bundles.d/user/contents.d/$service"; \
+    done
+
+USER www-data
+ENV NPM_CONFIG_CACHE=/var/www/html/.npm
+COPY --chown=www-data:www-data package.json package-lock.json ./
+RUN --mount=type=cache,target=/var/www/html/.npm,mode=1777 \
+    npm ci --include=dev --no-audit --no-fund
+
 COPY --chown=www-data:www-data . .
-RUN install -d -o www-data -g www-data bootstrap/cache storage/app/public storage/app/private storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs
-USER www-data
-RUN composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
+COPY --from=vendor --chown=www-data:www-data /var/www/html/vendor ./vendor
 
-FROM node:24-bookworm-slim AS frontend
-WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
-COPY resources resources
-COPY app/Filament app/Filament
-COPY vite.config.js .
-COPY --from=php-build /var/www/html/vendor/filament vendor/filament
-COPY --from=php-build /var/www/html/vendor/laravel/framework/src/Illuminate/Pagination/resources vendor/laravel/framework/src/Illuminate/Pagination/resources
-RUN npm run build
+# Hook post-autoload-dump menjalankan package:discover dan filament:upgrade.
+RUN mkdir -p \
+        bootstrap/cache \
+        storage/app/private \
+        storage/app/public \
+        storage/framework/cache/data \
+        storage/framework/sessions \
+        storage/framework/views \
+        storage/logs \
+    && composer dump-autoload --no-dev --optimize --no-interaction \
+    && php artisan storage:link \
+    && npm run build
 
-FROM base AS app
-ENV SSL_MODE=off PHP_OPCACHE_ENABLE=1 AUTORUN_ENABLED=false
-COPY --from=php-build --chown=www-data:www-data /var/www/html /var/www/html
-COPY --from=frontend --chown=www-data:www-data /app/public/build /var/www/html/public/build
-RUN php artisan storage:link && chown -h www-data:www-data public/storage
-USER www-data
+EXPOSE 8080

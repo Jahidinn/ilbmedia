@@ -40,10 +40,16 @@ class CustomerPortalTest extends TestCase
         $this->post($login)->assertGone();
         $this->get(route('customer.account'))->assertOk()->assertSee($first->code)->assertSee($second->code)->assertDontSee($other->code);
         $this->get(route('orders.show', $first))->assertOk();
+        $second->update(['payment_status' => 'paid', 'paid_at' => now()]);
+        $second->invoice()->update(['status' => 'paid']);
         $this->get(route('orders.invoice', $second))->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->get(route('orders.show', $other))->assertNotFound();
 
+        $link = route('orders.show', $first);
+        app(\App\Services\OrderAccess::class)->revoke($second);
+        $this->get(route('orders.invoice', $second))->assertNotFound();
+        $this->get($link)->assertOk();
         $this->post(route('customer.logout'))->assertRedirect(route('customer.account'));
-        $this->get(route('orders.show', $first))->assertNotFound();
+        $this->get($link)->assertNotFound();
     }
 }

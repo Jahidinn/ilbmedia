@@ -31,10 +31,11 @@ Route::get('/terms', [StorefrontController::class, 'policy'])->name('terms');
 Route::get('/privacy', [StorefrontController::class, 'policy'])->name('privacy');
 Route::get('/sitemap.xml', [StorefrontController::class, 'sitemap'])->name('sitemap');
 
-Route::prefix('/orders/{order:code}')->name('orders.')->controller(OrderController::class)->group(function () {
+Route::redirect('/orders/{code}', '/track')->where('code', 'ILB-[A-Za-z0-9-]+');
+Route::prefix('/orders/{order:portal_key}')->name('orders.')->controller(OrderController::class)->group(function () {
     Route::get('/', 'show')->name('show');
-    Route::get('/status', 'status')->middleware('throttle:20,1')->name('status');
-    Route::post('/pay', 'pay')->middleware('throttle:8,1')->name('pay');
+    Route::get('/status', 'status')->middleware('throttle:20,1,order-status')->name('status');
+    Route::post('/pay', 'pay')->middleware('throttle:8,1,order-pay')->name('pay');
     Route::get('/qr', 'qr')->name('qr');
     Route::get('/invoice', 'invoice')->name('invoice');
     Route::get('/file/{file}', 'customerFile')->name('file');
@@ -42,6 +43,7 @@ Route::prefix('/orders/{order:code}')->name('orders.')->controller(OrderControll
     Route::get('/publications', 'show')->name('publications');
     Route::get('/insights', 'show')->name('insights');
     Route::prefix('/items/{item}')->group(function () {
+        Route::post('/content-mode', 'contentMode')->name('content-mode');
         Route::post('/draft', 'draft')->middleware('throttle:60,1')->name('draft');
         Route::post('/submit', 'submit')->name('submit');
         Route::post('/poster', 'upload')->middleware('throttle:30,1')->name('upload');

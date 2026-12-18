@@ -72,6 +72,21 @@ class ExampleTest extends TestCase
         $this->get('/')->assertOk()->assertDontSee('Klien kami')->assertSee('Kolaborasi Evenverse');
     }
 
+    public function test_custom_plan_contact_on_home_and_catalog(): void
+    {
+        $this->seed(\Database\Seeders\DemoSeeder::class);
+        foreach (['/', '/packages'] as $path) {
+            $this->get($path)->assertOk()->assertSeeInOrder([
+                'class="landing-pricing"', 'Butuh paket custom sesuai kebutuhanmu',
+                'href="'.route('contact').'"', 'Hubungi admin', 'id="bandingkan"',
+            ], false);
+        }
+        Setting::where('key', 'contact')->firstOrFail()->update(['value' => ['whatsapp' => '081234567890']]);
+        foreach (['/', '/packages'] as $path) {
+            $this->get($path)->assertSeeInOrder(['id="custom-plan-title"', 'https://wa.me/6281234567890', 'Hubungi admin'], false);
+        }
+    }
+
     public function test_shared_navigation_marks_current_customer_section(): void
     {
         $this->seed();

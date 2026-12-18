@@ -10,6 +10,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Services\Checkout;
+use App\Services\PaymentLifecycle;
 use App\Services\Xendit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -60,7 +61,7 @@ class PaymentTest extends TestCase
         $this->withSession(['orders.'.$order->id => ['expires' => now()->addMinute()->timestamp, 'version' => $order->access_version]])->get(route('orders.qr', $order))->assertOk()->assertHeader('content-type', 'image/png');
         $this->getJson(route('orders.status', $order))->assertOk()->assertJsonPath('payment_status', 'pending');
         $unpaid = $this->getJson(route('orders.show', $order))->assertOk()->json('html');
-        $this->assertStringNotContainsString('class="form uploader" data-upload', $unpaid);
+        $this->assertStringNotContainsString('data-upload', $unpaid);
         $this->assertStringNotContainsString('data-portal-history', $unpaid);
 
         $capture = $this->capture($attempt);
@@ -76,7 +77,9 @@ class PaymentTest extends TestCase
         $this->assertSame('awaiting_material', $order->items()->first()->status);
         $this->assertSame('paid', $order->invoice()->first()->status);
         $paid = $this->getJson(route('orders.show', $order))->assertOk()->json('html');
-        $this->assertStringContainsString('class="form uploader" data-upload', $paid);
+        $this->assertStringContainsString('data-upload', $paid);
+        $this->assertStringContainsString('data-draft-form', $paid);
+        $this->assertLessThan(strpos($paid, 'data-draft-form'), strpos($paid, 'data-upload'));
         $this->assertStringContainsString('data-portal-history', $paid);
         $this->assertDatabaseCount('webhook_logs', 2);
     }
@@ -92,6 +95,14 @@ class PaymentTest extends TestCase
         $this->assertSame('expired', $order->refresh()->payment_status);
         $this->assertSame('released', DiscountUsage::sole()->status);
         $this->webhook('payment.capture', $this->capture($attempt))->assertOk();
+        $this->assertSame('late_paid_review', $order->refresh()->payment_status);
+        $second = $attempt->replicate(['request_id', 'payment_id']);
+        $second->fill(['status' => 'expired', 'reference' => (string) Str::uuid()])->save();
+        $lifecycle = app(PaymentLifecycle::class);
+        $lifecycle->settle($order, $second, 'request-2', 'payment-2');
+        $this->assertSame('duplicate_paid', $second->refresh()->status);
+        $refund = $lifecycle->reserveRefund($second, $second->amount);
+        $lifecycle->applyRefund($order, $second, $refund, 'succeeded', 'refund-2');
         $this->assertSame('late_paid_review', $order->refresh()->payment_status);
         $this->assertNull($order->paid_at);
     }

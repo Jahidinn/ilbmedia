@@ -30,14 +30,28 @@ class Publication extends Model
 
     public function captionForPosting(): ?string
     {
-        return $this->caption_override ?? $this->item->caption;
+        return match ($this->item->content_mode) {
+            'shared' => $this->item->caption,
+            'separate' => $this->caption_override,
+            default => $this->caption_override ?? $this->item->caption,
+        };
     }
 
     public function postersForPosting(): Collection
     {
-        $files = $this->item->files;
+        $item = $this->item;
+        $source = $item->content_mode === 'shared' ? $item->publications->first() : $this;
+        $ids = $source->poster_ids;
+        if ($ids === null) {
+            return $item->files;
+        }
+        // Recover a legacy unassigned gallery when the old selector was still empty.
+        if ($item->content_mode === null && $source->sequence === 1 && ! $ids
+            && $item->publications->every(fn ($slot) => $slot->poster_ids === [])) {
+            return $item->files;
+        }
 
-        return $this->poster_ids === null ? $files : $files->whereIn('id', $this->poster_ids)->values();
+        return $item->files->whereIn('id', $ids)->sortBy(fn ($file) => array_search($file->id, $ids))->values();
     }
 
     public function insights(): HasMany

@@ -1,9 +1,10 @@
-<div class="publication">
-    <h4>Posting ke-{{ $publication->sequence }} <span>{{ $labels::status($publication->status) }}</span></h4>
+<div class="publication" data-publication="{{ $publication->sequence }}">
+    <h4>{{ $separate ? 'Konten ' : 'Posting ke-' }}{{ $publication->sequence }} <span>{{ $labels::status($publication->status) }}</span></h4>
     <dl><div><dt>Permintaan</dt><dd>{{ $labels::date($publication->requested_at) }}</dd></div><div><dt>Jadwal final</dt><dd>{{ $labels::date($publication->scheduled_at) }}</dd></div></dl>
     @include('orders.publication-materials')
     @if($workflow->canEdit($item) && $item->package_snapshot['allow_schedule_request'])
-        <form class="form schedule-form" action="{{ route('orders.slot.save',[$order,$item,$publication]) }}" method="post" data-async data-slot-check="{{ route('orders.slot.check',[$order,$item,$publication]) }}">
+        @if($multiple)<h5>Jadwal publikasi {{ $publication->sequence }}</h5>@endif
+        <form class="form schedule-form" data-schedule="{{ json_encode($schedule) }}" action="{{ route('orders.slot.save',[$order,$item,$publication]) }}" method="post" data-async data-slot-check="{{ route('orders.slot.check',[$order,$item,$publication]) }}">
             @csrf
             <div class="option-grid"><label>Tanggal WIB<input type="date" name="date" required min="{{ now(config('ilb.timezone'))->toDateString() }}" value="{{ $publication->requested_at?->copy()->timezone(config('ilb.timezone'))->format('Y-m-d') }}"></label>
             <label>Jam WIB<input type="time" name="time" required value="{{ $publication->requested_at?->copy()->timezone(config('ilb.timezone'))->format('H:i') }}"></label></div>

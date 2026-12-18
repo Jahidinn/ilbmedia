@@ -20,39 +20,73 @@ class Media
         return Storage::disk(config('ilb.disk'));
     }
 
-    public function posters(OrderItem $item, array $uploads): array
+    private function gallery(OrderItem $item, ?int $publication): ?Publication
     {
-        return $this->workflow->updateItem($item, function (OrderItem $fresh) use ($uploads) {
-            abort_unless($this->workflow->canEdit($fresh), 403);
-            $position = $fresh->files()->count();
-            $this->quota($position + count($uploads), $fresh->package_snapshot['max_posters']);
+        abort_unless($this->workflow->canEdit($item), 403);
+        $this->workflow->initializeContent($item);
+        if ($item->publications->count() === 1) {
+            abort_if($publication !== null, 409);
 
-            return array_map(function ($upload) use ($fresh, &$position) {
+            return null;
+        }
+        abort_unless($item->separateContent() === ($publication !== null), 409);
+        $slot = $publication ? $item->publications->find($publication) : $item->publications->first();
+        abort_unless($slot && ! in_array($slot->status, ['published', 'cancelled'], true), 409);
+
+        return $slot;
+    }
+
+    public function posters(OrderItem $item, array $uploads, ?int $publication = null): array
+    {
+        return $this->workflow->updateItem($item, function (OrderItem $fresh) use ($uploads, $publication) {
+            $slot = $this->gallery($fresh, $publication);
+            $position = $fresh->files()->count();
+            $this->quota(($slot ? count($slot->poster_ids) : $position) + count($uploads), $fresh->package_snapshot['max_posters']);
+            $files = array_map(function ($upload) use ($fresh, &$position) {
                 return $this->store($fresh, $upload, ++$position);
             }, $uploads);
+            if ($slot) {
+                $slot->update(['poster_ids' => [...$slot->poster_ids, ...array_column($files, 'id')]]);
+            }
+
+            return $files;
         });
     }
 
-    public function remove(OrderItem $item, MediaFile $file): void
+    public function remove(OrderItem $item, MediaFile $file, ?int $publication = null): void
     {
-        $this->workflow->updateItem($item, function (OrderItem $fresh) use ($file) {
-            abort_unless($this->workflow->canEdit($fresh), 403);
-            $fresh->files()->whereKey($file->id)->firstOrFail()->delete();
-            foreach ($fresh->publications()->whereNotNull('poster_ids')->get() as $slot) {
-                if (in_array($file->id, $slot->poster_ids, true)) {
-                    $slot->update(['poster_ids' => array_values(array_diff($slot->poster_ids, [$file->id]))]);
+        $this->workflow->updateItem($item, function (OrderItem $fresh) use ($file, $publication) {
+            $slot = $this->gallery($fresh, $publication);
+            $poster = $fresh->files()->whereKey($file->id)->firstOrFail();
+            if ($slot) {
+                abort_unless(in_array($file->id, $slot->poster_ids, true), 404);
+                $slot->update(['poster_ids' => array_values(array_diff($slot->poster_ids, [$file->id]))]);
+            } else {
+                $single = $fresh->publications->first();
+                if ($single->poster_ids !== null) {
+                    $single->update(['poster_ids' => array_values(array_diff($single->poster_ids, [$file->id]))]);
                 }
             }
-            Audit::record('material.file_removed', $fresh->order, ['item' => $fresh->id, 'file' => $file->id]);
+            if (! $fresh->publications->contains(fn ($other) => in_array($file->id, $other->poster_ids ?? [], true))) {
+                $poster->delete();
+            }
+            Audit::record('material.file_removed', $fresh->order, ['item' => $fresh->id, 'file' => $file->id, 'publication' => $publication]);
         });
     }
 
-    public function sort(OrderItem $item, array $ids): void
+    public function sort(OrderItem $item, array $ids, ?int $publication = null): void
     {
-        $this->workflow->updateItem($item, function (OrderItem $fresh) use ($ids) {
-            abort_unless($this->workflow->canEdit($fresh), 403);
+        $this->workflow->updateItem($item, function (OrderItem $fresh) use ($ids, $publication) {
+            $slot = $this->gallery($fresh, $publication);
+            $ids = array_map('intval', $ids);
+            $current = $slot ? $slot->poster_ids : $fresh->files()->pluck('id')->all();
+            abort_unless(count($ids) === count($current) && ! array_diff($current, $ids), 409);
+            if ($slot) {
+                $slot->update(['poster_ids' => $ids]);
+
+                return;
+            }
             $files = $fresh->files()->get()->keyBy('id');
-            abort_unless($files->count() === count($ids) && ! array_diff($ids, $files->keys()->all()), 409);
             foreach ($ids as $position => $id) {
                 $files[$id]->update(['position' => $position + 1]);
             }
@@ -64,7 +98,8 @@ class Media
         $this->workflow->updateItem($target, function (OrderItem $item) use ($source) {
             abort_unless($this->workflow->canEdit($item) && $item->order_id === $source->order_id && $item->id !== $source->id, 403);
             $source = OrderItem::query()->findOrFail($source->id);
-            $files = $source->files()->get();
+            abort_if($item->separateContent() || $source->separateContent(), 409, 'Gunakan mode satu konten untuk menyalin materi.');
+            $files = $source->activeFiles();
             $this->quota($files->count(), $item->package_snapshot['max_posters']);
             abort_if($item->files()->exists(), 409, 'Kosongkan poster pada item tujuan sebelum menyalin.');
             foreach ($files as $file) {
@@ -74,6 +109,9 @@ class Media
                     throw new \RuntimeException('Salinan poster gagal dibuat.');
                 }
                 $item->files()->create(['path' => $path, 'preview_path' => $preview, 'name' => $file->name, 'position' => $file->position]);
+            }
+            if ($item->content_mode === 'shared') {
+                $item->publications->first()->update(['poster_ids' => $item->files()->pluck('id')->all()]);
             }
             $item->update(['caption' => $source->caption, 'customer_notes' => $source->customer_notes]);
             Audit::record('material.duplicated', $item->order, ['source' => $source->id, 'item' => $item->id]);
@@ -200,7 +238,7 @@ class Media
     private function quota(int $count, int $maximum): void
     {
         if ($count > $maximum) {
-            throw ValidationException::withMessages(['files' => "Maksimal {$maximum} gambar untuk paket ini."]);
+            throw ValidationException::withMessages(['files' => "Maksimal {$maximum} gambar untuk konten ini."]);
         }
     }
 }

@@ -6,6 +6,7 @@ use App\Filament\Support\Access;
 use App\Filament\Support\Fields;
 use App\Models\PaymentAttempt;
 use App\Services\Labels;
+use App\Services\MidtransMethod;
 use App\Services\PaymentGateway;
 use App\Services\Xendit;
 use BackedEnum;
@@ -44,18 +45,20 @@ class Transactions extends Page implements HasTable
                 TextColumn::make('order.code')->label('Pesanan')->searchable(),
                 TextColumn::make('reference')->label('Referensi')->searchable()->copyable()->wrap(),
                 TextColumn::make('provider')->label('Penyedia'),
-                TextColumn::make('channel')->label('Metode'),
+                TextColumn::make('channel')->label('Metode')->formatStateUsing(fn ($state) => MidtransMethod::LABELS[$state] ?? $state),
                 TextColumn::make('mode')->label('Mode'),
                 Fields::status('status', 'Status'),
                 TextColumn::make('amount')->label('Nominal')->formatStateUsing(fn ($state) => Labels::rupiah((int) $state)),
                 TextColumn::make('refund_total')->label('Refund dikonfirmasi')->default(0)->formatStateUsing(fn ($state) => Labels::rupiah((int) $state)),
-                TextColumn::make('settlement_details.settlement_status')->label('Settlement Xendit')->placeholder('—'),
+                TextColumn::make('settlement_details.settlement_status')->label('Settlement Xendit')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('settlement_details.payment_fee')->label('Biaya peserta')->money('IDR')->toggleable(),
+                TextColumn::make('settlement_details.merchant_fee')->label('Est. biaya merchant')->money('IDR')->toggleable(),
                 TextColumn::make('settlement_details.fee_status')->label('Status biaya')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('settlement_details.fees.xendit_fee')->label('Biaya Xendit (Rp)')->placeholder('—'),
+                TextColumn::make('settlement_details.fees.xendit_fee')->label('Biaya Xendit (Rp)')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('settlement_details.fees.value_added_tax')->label('PPN biaya (Rp)')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('settlement_details.fees.xendit_withholding_tax')->label('Pajak dipotong Xendit (Rp)')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('settlement_details.fees.third_party_withholding_tax')->label('Pajak dipotong pihak ketiga (Rp)')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('settlement_details.net_amount')->label('Neto versi Xendit (Rp)')->placeholder('—'),
+                TextColumn::make('settlement_details.net_amount')->label('Neto versi Xendit (Rp)')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
             ])->filters([
                 SelectFilter::make('status')->options(['paid' => 'Lunas', 'pending' => 'Menunggu', 'expired' => 'Kedaluwarsa', 'unknown' => 'Perlu rekonsiliasi', 'late_paid_review' => 'Pembayaran terlambat', 'duplicate_paid' => 'Bayar ganda']),
                 SelectFilter::make('provider')->options(['midtrans' => 'Midtrans', 'xendit' => 'Xendit']),
@@ -89,7 +92,8 @@ class Transactions extends Page implements HasTable
                         Notification::make()->title('Referensi diverifikasi')->success()->send();
                     }),
                 Action::make('refund')->label('Ajukan refund')->color('warning')
-                    ->visible(fn (PaymentAttempt $record) => in_array($record->status, ['paid', 'duplicate_paid', 'late_paid_review'], true))
+                    ->visible(fn (PaymentAttempt $record) => in_array($record->status, ['paid', 'duplicate_paid', 'late_paid_review'], true)
+                        && ($record->provider !== 'midtrans' || MidtransMethod::refundable($record->channel)))
                     ->schema([Fields::integer('amount', 'Nominal refund (Rp)', 10000000, 1)->required()])
                     ->action(function (PaymentAttempt $record, array $data) {
                         self::authorise();

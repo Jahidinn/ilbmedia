@@ -108,6 +108,10 @@ class CommerceTest extends TestCase
         $key = (string) Str::uuid();
         $cart = [$this->line($basic), $this->line($advance, 1, 'Event B'), $this->line($premium, 2, 'Event C')];
         $payload = $this->details($key, $cart);
+        $this->withSession(['checkout_key' => $key])->postJson('/checkout', $payload + ['expected_total' => 1])
+            ->assertUnprocessable()->assertJsonValidationErrors('expected_total');
+        $this->assertDatabaseCount('orders', 0);
+        $payload['expected_total'] = 425000;
         $first = $this->withSession(['checkout_key' => $key])->postJson('/checkout', $payload)->assertOk();
         $this->postJson('/checkout', $payload)->assertOk()->assertJsonPath('url', $first->json('url'));
         $order = Order::with('items.publications', 'invoice')->sole();
@@ -120,8 +124,8 @@ class CommerceTest extends TestCase
         $premium->update(['price' => 123, 'max_posters' => 2]);
         $this->assertSame(150000, $order->items->last()->package_snapshot['price']);
         $this->assertSame(10, $order->items->last()->package_snapshot['max_posters']);
-        $response = $this->get(route('orders.invoice', $order))->assertOk()->assertHeader('content-type', 'application/pdf');
-        $this->assertStringStartsWith('%PDF-', $response->getContent());
+        $this->get(route('orders.invoice', $order))->assertNotFound();
+        $this->get(route('orders.invoice', [$order, 'preview' => 1]))->assertNotFound();
     }
 
     public function test_promo_voucher_and_inclusive_exclusive_tax_round_per_unit(): void
@@ -171,6 +175,42 @@ class CommerceTest extends TestCase
         $this->postJson('/quote', ['cart' => $cart, 'voucher' => 'SAVE', 'email' => 'owner@example.test', 'whatsapp' => '081234567890'])->assertUnprocessable();
         $this->voucher(['code' => 'OLD', 'expires_at' => now()->subDay()]);
         $this->postJson('/quote', ['cart' => $cart, 'voucher' => 'OLD'])->assertUnprocessable();
+    }
+
+    public function test_portal_links_are_session_bound_and_tracking_requires_email_ownership(): void
+    {
+        $key = (string) Str::uuid();
+        $details = $this->details($key, [$this->line($this->activate('basic'))]);
+        $link = $this->withSession(['checkout_key' => $key])->postJson('/checkout', $details)->assertOk()->json('url');
+        $order = Order::sole();
+        $this->assertMatchesRegularExpression('/^ILB-(?=.*[A-Z])(?=.*[0-9])[A-Z0-9]{10}$/D', $order->code);
+        $this->assertStringStartsWith('INV/', $order->invoice->number);
+        $this->assertStringNotContainsString($order->code, $link);
+        $this->get('/orders/'.$order->code)->assertRedirect('/track');
+        $this->get('/orders/ILB-2026-000003')->assertRedirect('/track');
+        $this->get($link)->assertOk()->assertSee($order->code)->assertDontSee($order->invoice->number)->assertDontSee('Unduh invoice PDF');
+        $this->postJson('/orders/'.$order->code.'/pay', ['channel' => 'QRIS'])->assertNotFound();
+        $this->flushSession();
+        foreach (['', '/invoice', '/status', '/qr', '/materials'] as $path) {
+            $this->getJson($link.$path)->assertNotFound();
+        }
+        $this->postJson($link.'/pay', ['channel' => 'QRIS'])->assertNotFound();
+        $this->assertDatabaseCount('payment_attempts', 0);
+
+        $input = ['code' => strtolower($order->code), 'email' => $details['email']];
+        $this->postJson('/track', ['email' => 'invalid'] + $input)->assertUnprocessable();
+        $wrong = $this->postJson('/track', ['email' => 'unknown@example.test'] + $input)->assertOk();
+        $this->assertDatabaseCount('order_access_tokens', 1);
+        $this->postJson('/track', $input)->assertExactJson($wrong->json());
+        $this->assertDatabaseCount('order_access_tokens', 2);
+        $this->get($link)->assertNotFound();
+        $emailLink = Queue::pushed(\App\Jobs\DeliverNotice::class, fn ($job) => str_contains($job->url ?? '', '/access/'))->last()->url;
+        $newLink = $this->post($emailLink)->assertRedirect()->headers->get('Location');
+        $this->assertNotSame($link, $newLink);
+        $this->get($newLink)->assertOk();
+        $this->get($link)->assertNotFound();
+        app(\App\Services\OrderAccess::class)->revoke($order);
+        $this->postJson($newLink.'/pay', ['channel' => 'QRIS'])->assertNotFound();
     }
 
     public function test_tokens_are_one_time_can_expire_and_do_not_expose_order(): void

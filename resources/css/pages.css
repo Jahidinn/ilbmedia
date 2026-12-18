@@ -1,0 +1,79 @@
+/* Shared customer pages, catalog and order portal. */
+.ilb-inner {
+    --ilb-glass-radius: 16px;
+    --ilb-glass-border: var(--ilb-divider);
+    --ilb-glass-shadow: 0 3px 12px rgb(19 39 69 / .035);
+    text-size-adjust: 100%;
+}
+.ilb-inner #main { min-height: 58vh; }
+.ilb-inner .site-page { font-size: .9375rem; line-height: 1.6; }
+.ilb-inner main h1 {
+    font-size: var(--section-title);
+    line-height: 1.2;
+    font-weight: 750;
+    letter-spacing: -.035em;
+    overflow-wrap: anywhere;
+}
+.ilb-inner .site-page h2 { font-size: 1.125rem; font-weight: 700; }
+.ilb-inner .site-page h3 { font-size: 1rem; font-weight: 650; }
+.ilb-inner .site-page .page-mark { color: var(--ilb-accent); background: #e6f0fc; }
+.ilb-inner .site-page .access-heading .page-mark {
+    width: 48px;
+    height: 48px;
+    background: var(--ilb-shell);
+    color: white;
+    border-radius: 14px;
+}
+.ilb-inner .access-layout { gap: 20px; }
+.ilb-inner .access-layout .panel.form { padding: clamp(18px, 3vw, 28px); }
+.ilb-inner .form :is(input, select, textarea):not([type=checkbox], [type=radio], [type=file]):enabled {
+    background-color: #fff;
+}
+.ilb-inner .site-page :is(.detail-summary, .checkout-summary, .order-pay) {
+    background: linear-gradient(155deg, #edf5ff, #fff 65%);
+    border-color: #d3e2f4;
+}
+.ilb-inner .checkout-heading .checkout-steps [aria-current] {
+    background: var(--ilb-shell);
+    color: white;
+    border-radius: 8px;
+}
+.ilb-inner .checkout-picker .checkout-option:has([data-quantity]:not([hidden])) {
+    background: #edf5ff;
+    border-color: #8db7df;
+}
+.ilb-inner .checkout-summary [data-empty-cart-link] { display: flex; margin-block: 14px 4px; }
+.ilb-inner .checkout-grid .summary h2 .icon { color: var(--ilb-accent); }
+.ilb-inner .help-masthead {
+    background: linear-gradient(115deg, #072e5a, #064580 65%, #1766a7);
+    border: 0;
+    border-radius: 20px;
+    gap: 18px;
+    padding: clamp(22px, 4vw, 44px);
+    margin-bottom: 24px;
+}
+.ilb-inner .help-masthead :is(h1, .form-feedback) { color: white; }
+.ilb-inner .help-masthead .search-box { max-width: 620px; }
+.ilb-inner .help-masthead .button { background: #e4efff; color: var(--ilb-shell); }
+.ilb-inner .help-masthead .button:hover { background: white; }
+.ilb-inner .help-masthead :focus-visible { outline: 2px solid #ffdf9d; outline-offset: 2px; }
+.ilb-inner .help-grid { gap: 14px; }
+.ilb-inner .help-card { color: var(--ink); }
+.ilb-inner .help-card .icon { color: var(--ilb-accent); }
+.ilb-inner .help-card:hover { border-color: #aabfd6; background: white; }
+.ilb-inner .reading-content > .preline { line-height: 1.8; }
+@media (max-width: 760px) {
+    .ilb-inner .site-page { font-size: .875rem; }
+    .ilb-inner .site-page h1 { font-size: 1.1875rem; }
+    .ilb-inner .site-page h2 { font-size: 1.0625rem; }
+    .ilb-inner .site-page :is(input, select, textarea) { font-size: 16px; }
+}
+
+.payment-method, .payment-instructions { display: grid; gap: 12px; min-width: 0; }
+.payment-method select { width: 100%; margin-top: 6px; }
+.payment-instructions p { margin: 0; }
+.payment-instructions .qr { justify-self: center; }
+.payment-number { display: block; font-size: 1.125rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; user-select: all; }
+
+.sandbox-qr { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding-top: 14px; border-top: 1px solid var(--ilb-divider); font-size: .8125rem; }
+.sandbox-qr input[readonly] { min-width: 0; margin: 0; font-size: .8125rem; background: var(--ilb-panel); }

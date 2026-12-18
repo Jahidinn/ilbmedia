@@ -7,6 +7,7 @@ use App\Models\PaymentAttempt;
 use App\Models\Refund;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -18,25 +19,41 @@ class Midtrans
 
     public function channels(): array
     {
-        return $this->serverKey(config('ilb.midtrans.mode')) ? ['QRIS'] : [];
+        if (! $this->serverKey(config('ilb.midtrans.mode'))) {
+            return [];
+        }
+
+        $methods = PaymentFees::settings()['methods'];
+
+        return array_values(array_filter(array_keys(MidtransMethod::LABELS),
+            fn ($channel) => in_array($channel, config('ilb.midtrans.channels'), true) && filter_var($methods[$channel]['enabled'], FILTER_VALIDATE_BOOLEAN)
+        ));
     }
 
-    public function start(Order $order, string $channel): PaymentAttempt
+    public function start(Order $order, string $channel, ?int $expectedFee = null): PaymentAttempt
     {
-        abort_unless(in_array($channel, $this->channels(), true), 422, 'Metode pembayaran tidak tersedia.');
-        [$attempt, $created] = $this->lifecycle->reserve($order, $channel, 'midtrans', config('ilb.midtrans.mode'));
+        if (! in_array($channel, $this->channels(), true)) {
+            // An existing charge can still be reconciled after its channel is hidden.
+            $active = $order->attempts()->latest('id')->first();
+            abort_unless($active?->provider === 'midtrans' && $active->channel === $channel
+                && in_array($active->status, PaymentLifecycle::ACTIVE, true), 422, 'Metode pembayaran tidak tersedia.');
+            $this->reconcile($active);
+
+            return $active->refresh();
+        }
+        [$attempt, $created] = $this->lifecycle->reserve($order, $channel, 'midtrans', config('ilb.midtrans.mode'), $expectedFee);
+        abort_unless($attempt->channel === $channel && $attempt->provider === 'midtrans', 409, 'Gunakan instruksi pembayaran yang masih aktif.');
         if (! $created && ! $this->resumeUncertainCharge($attempt)) {
             return $attempt;
         }
 
         try {
-            $response = $this->client($attempt->mode)->post('/v2/charge', [
-                'payment_type' => 'qris',
-                'transaction_details' => ['order_id' => $attempt->reference, 'gross_amount' => $attempt->amount],
-            ]);
+            $response = $this->client($attempt->mode)->post('/v2/charge', MidtransMethod::charge(
+                $attempt, route('orders.show', $order)
+            ));
         } catch (ConnectionException) {
             $this->markUnconfirmed($attempt, 'unknown');
-            abort(503, 'Status pembuatan QRIS sedang diperiksa.');
+            abort(503, 'Status pembuatan pembayaran sedang diperiksa.');
         }
 
         $data = $response->json();
@@ -68,6 +85,7 @@ class Midtrans
             && hash_equals(hash('sha512', $reference.$code.$amount.$secret), $signature), 401);
 
         $attempt = PaymentAttempt::where('provider', 'midtrans')->where('mode', $mode)->where('reference', $reference)->firstOrFail();
+        abort_unless($this->matchesAmount($amount, $attempt->amount), 422);
         $this->reconcile($attempt, notification: true);
     }
 
@@ -91,13 +109,25 @@ class Midtrans
         $this->apply($attempt, $data);
     }
 
-    public function qr(PaymentAttempt $attempt): string
+    public function qrUrl(PaymentAttempt $attempt): string
     {
+        abort_unless(in_array($attempt->channel, ['QRIS', 'GOPAY'], true), 404);
+        $method = strtolower($attempt->channel);
         $id = $attempt->request_id;
         abort_unless(is_string($id) && Str::isUuid($id), 404);
+        $image = collect($attempt->actions)->firstWhere('descriptor', 'QR_IMAGE');
+        $path = isset($image['id'])
+            ? '/v4/qris/'.($image['gopay'] ? 'gopay/' : '').$image['id'].'/qr-code'
+            : '/v2/'.$method.'/'.$id.'/qr-code';
+
+        return $this->baseUrl($attempt->mode).$path;
+    }
+
+    public function qr(PaymentAttempt $attempt): string
+    {
         try {
-            $response = Http::baseUrl($this->baseUrl($attempt->mode))->connectTimeout(3)->timeout(5)
-                ->withoutRedirecting()->get('/v2/qris/'.$id.'/qr-code');
+            $response = Http::connectTimeout(3)->timeout(5)
+                ->withoutRedirecting()->get($this->qrUrl($attempt));
         } catch (ConnectionException) {
             abort(503, 'Gambar QRIS belum tersedia. Muat ulang halaman pesanan.');
         }
@@ -109,6 +139,7 @@ class Midtrans
 
     public function refund(PaymentAttempt $attempt, int $amount): Refund
     {
+        abort_unless(MidtransMethod::refundable($attempt->channel), 422, 'Metode ini tidak mendukung refund otomatis.');
         $client = $this->client($attempt->mode);
         $refund = $this->lifecycle->reserveRefund($attempt, $amount);
         try {
@@ -159,7 +190,7 @@ class Midtrans
             abort_unless($fresh->provider === 'midtrans' && is_string($id) && Str::isUuid($id)
                 && (! $fresh->request_id || $fresh->request_id === $id)
                 && ($data['order_id'] ?? null) === $fresh->reference
-                && ($data['payment_type'] ?? null) === 'qris'
+                && MidtransMethod::matches($fresh->channel, $data)
                 && ($data['currency'] ?? 'IDR') === 'IDR'
                 && $this->matchesAmount($data['gross_amount'] ?? null, $fresh->amount), 422, 'Data transaksi Midtrans tidak cocok.');
 
@@ -184,9 +215,30 @@ class Midtrans
                 return;
             }
             if ($status === 'pending') {
-                $fresh->update(['request_id' => $id, 'status' => 'pending', 'actions' => [['descriptor' => 'QR_IMAGE']]]);
+                $details = $fresh->settlement_details ?? [];
+                $expiry = $this->timestamp($data['expiry_time'] ?? null);
+                if ($expiry !== null) {
+                    $details['expires_at'] = $expiry;
+                } elseif (! isset($details['expires_at']) && isset($details['expiry_minutes'])) {
+                    $start = $this->timestamp($data['transaction_time'] ?? null) ?? $fresh->created_at->timestamp;
+                    $details['expires_at'] = $start + 60 * $details['expiry_minutes'];
+                }
+                $fresh->update([
+                    'request_id' => $id, 'status' => 'pending',
+                    'actions' => MidtransMethod::instructions($fresh, $data),
+                    'settlement_details' => $details,
+                ]);
             }
         }, 3);
+    }
+
+    private function timestamp(mixed $value): ?int
+    {
+        if (! is_string($value) || ! Carbon::canBeCreatedFromFormat($value, 'Y-m-d H:i:s')) {
+            return null;
+        }
+
+        return Carbon::createFromFormat('Y-m-d H:i:s', $value, 'Asia/Jakarta')->timestamp;
     }
 
     private function applyRefunds(Order $order, PaymentAttempt $attempt, array $rows): void
@@ -219,7 +271,13 @@ class Midtrans
 
     private function markUnconfirmed(PaymentAttempt $attempt, string $status): void
     {
-        PaymentAttempt::whereKey($attempt->id)->where('status', 'creating')->update(['status' => $status]);
+        DB::transaction(function () use ($attempt, $status) {
+            $order = Order::query()->lockForUpdate()->findOrFail($attempt->order_id);
+            $changed = PaymentAttempt::whereKey($attempt->id)->where('status', 'creating')->update(['status' => $status]);
+            if ($changed && $status === 'rejected' && ! $order->paid_at) {
+                PaymentFees::applyMethod($order, 0);
+            }
+        });
     }
 
     private function client(string $mode): PendingRequest

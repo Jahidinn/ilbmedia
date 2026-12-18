@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Pages\BusinessSettings;
 use App\Filament\Pages\Orders;
 use App\Models\Order;
 use App\Models\Package;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\Media;
+use App\Services\PaymentFees;
 use App\Services\Workflow;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -48,6 +50,8 @@ class PublicationTest extends TestCase
         $flow = app(Workflow::class);
         $flow->verify($item, true, null);
         $this->postJson($draft, ['caption' => 'Caption event'])->assertOk();
+        $this->postJson(route('orders.submit', [$order, $item]))->assertUnprocessable();
+        $this->assertSame('draft', $item->refresh()->material_status);
         $this->postJson($upload, ['files' => [UploadedFile::fake()->image('a.png'), UploadedFile::fake()->image('b.png')]])->assertUnprocessable();
         $this->postJson($upload, ['files' => [UploadedFile::fake()->image('besar.png')->size(11000)]])->assertUnprocessable();
         $this->postJson($upload, ['files' => [UploadedFile::fake()->image('a.png', 20, 20)]])->assertOk()->assertJsonCount(1, 'files');
@@ -99,6 +103,27 @@ class PublicationTest extends TestCase
         $this->get(route('admin.file', $file))->assertOk();
     }
 
+    public function test_missing_publication_cannot_enter_review(): void
+    {
+        $order = $this->apply('free', [
+            'instagram_username' => 'event.example', 'instagram_url' => 'https://www.instagram.com/event.example/', 'follow_confirmed' => true,
+        ]);
+        $item = $order->items()->sole();
+        app(Workflow::class)->verify($item, true, null);
+        $item->publications()->delete();
+        $this->postJson(route('orders.submit', [$order, $item]))->assertUnprocessable()->assertJsonValidationErrors('files');
+        $this->assertSame('draft', $item->refresh()->material_status);
+    }
+
+    public function test_admin_must_explain_rejection(): void
+    {
+        $order = $this->apply('free', [
+            'instagram_username' => 'event.example', 'instagram_url' => 'https://www.instagram.com/event.example/', 'follow_confirmed' => true,
+        ]);
+        $this->expectException(ValidationException::class);
+        app(Workflow::class)->verify($order->items()->sole(), false, '  ');
+    }
+
     public function test_evenverse_requires_exact_host_and_denial_blocks_materials(): void
     {
         $package = Package::where('slug', 'kolaborasi')->sole();
@@ -148,6 +173,20 @@ class PublicationTest extends TestCase
         Livewire::test(Orders::class)->assertCanSeeTableRecords([$item]);
     }
 
+    public function test_finance_can_save_payment_settings(): void
+    {
+        $this->actingAs(User::factory()->create(['role_id' => Role::where('name', 'Finance')->value('id')]));
+        Livewire::test(BusinessSettings::class)
+            ->set('data.payment.methods.BCA_VA.enabled', false)
+            ->set('data.payment.expiry_minutes', 30)
+            ->set('data.payment.platform.percent', '1.25')
+            ->call('save')->assertHasNoFormErrors();
+        $settings = PaymentFees::settings();
+        $this->assertEquals(30, $settings['expiry_minutes']);
+        $this->assertFalse($settings['methods']['BCA_VA']['enabled']);
+        $this->assertSame(125, PaymentFees::amount(10000, $settings['platform']));
+    }
+
     public function test_each_publication_can_use_a_different_caption_and_poster_from_the_package_quota(): void
     {
         Package::where('slug', 'free')->update(['publication_count' => 2, 'max_posters' => 2]);
@@ -162,19 +201,35 @@ class PublicationTest extends TestCase
             'files' => [UploadedFile::fake()->image('a.png'), UploadedFile::fake()->image('b.png')],
         ])->assertOk();
         [$a, $b] = $item->files()->pluck('id')->all();
+        $mode = route('orders.content-mode', [$order, $item]);
+        $this->postJson($mode, ['mode' => 'separate'])->assertOk();
+        $this->assertSame([$a, $b], $first->refresh()->poster_ids);
+        $this->assertSame([], $second->refresh()->poster_ids);
+        $upload = fn ($slot) => route('orders.upload', [$order, $item, 'publication' => $slot->id]);
+        $this->postJson($upload($first), ['files' => [UploadedFile::fake()->image('too-many.png')]])->assertUnprocessable();
+        $this->postJson($upload($second), ['files' => [UploadedFile::fake()->image('c.png'), UploadedFile::fake()->image('d.png')]])->assertOk()->assertJsonCount(2, 'files');
+        [$c, $d] = $second->refresh()->poster_ids;
+        $this->deleteJson(route('orders.delete', [$order, $item, $a, 'publication' => $second->id]))->assertNotFound();
+        $sort = route('orders.sort', [$order, $item, 'publication' => $second->id]);
+        $this->postJson($sort, ['ids' => [$a, $b]])->assertConflict();
+        $this->postJson($sort, ['ids' => [$d, $c]])->assertOk();
         $route = fn ($slot) => route('orders.slot.materials', [$order, $item, $slot]);
-        $this->postJson($route($first), ['poster_mode' => 'select', 'poster_ids' => [$b + 1]])->assertUnprocessable();
+        $this->postJson($route($first), ['poster_mode' => 'select', 'poster_ids' => [$c]])->assertUnprocessable();
         $this->postJson($route($first), [
-            'caption_override' => 'Caption pertama', 'poster_mode' => 'select', 'poster_ids' => [$a], 'participant_handle' => '@Tim.Event',
+            'caption_override' => 'Caption pertama', 'poster_mode' => 'gallery', 'participant_handle' => '@Tim.Event',
         ])->assertOk();
         $this->postJson(route('orders.submit', [$order, $item]))->assertUnprocessable();
         $this->postJson($route($second), [
-            'caption_override' => 'Caption kedua', 'poster_mode' => 'select', 'poster_ids' => [$b],
+            'caption_override' => 'Caption kedua', 'poster_mode' => 'gallery',
         ])->assertOk();
+        $this->postJson($mode, ['mode' => 'shared'])->assertOk();
+        $this->assertSame([$a, $b], $second->fresh()->postersForPosting()->modelKeys());
+        $this->assertSame('Caption pertama', $second->fresh()->captionForPosting());
+        $this->postJson($mode, ['mode' => 'separate'])->assertOk();
         $this->postJson(route('orders.submit', [$order, $item]))->assertOk();
-        $this->assertSame([$a], $first->refresh()->postersForPosting()->modelKeys());
-        $this->assertSame([$b], $second->refresh()->postersForPosting()->modelKeys());
-        $this->assertSame('Caption kedua', $second->captionForPosting());
+        $this->assertSame([$a, $b], $first->fresh()->postersForPosting()->modelKeys());
+        $this->assertSame([$d, $c], $second->fresh()->postersForPosting()->modelKeys());
+        $this->assertSame('Caption kedua', $second->fresh()->captionForPosting());
         $this->postJson($route($second), ['poster_mode' => 'all'])->assertForbidden();
         $flow->review($item, true, null);
         $flow->schedule($first, ['date' => now(config('ilb.timezone'))->addDays(3)->toDateString(), 'time' => '09:00'], true);

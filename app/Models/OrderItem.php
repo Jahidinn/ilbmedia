@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -33,6 +34,28 @@ class OrderItem extends Model
     public function publications(): HasMany
     {
         return $this->hasMany(Publication::class)->orderBy('sequence');
+    }
+
+    public function separateContent(): bool
+    {
+        if ($this->content_mode !== null) {
+            return $this->content_mode === 'separate';
+        }
+
+        return $this->publications->count() > 1 && $this->publications->contains(
+            fn (Publication $slot) => $slot->poster_ids !== null || filled($slot->caption_override)
+        );
+    }
+
+    public function activeFiles(): Collection
+    {
+        $files = new Collection;
+        foreach ($this->publications as $slot) {
+            $slot->setRelation('item', $this);
+            $files = $files->merge($slot->postersForPosting());
+        }
+
+        return $files;
     }
 
     public function files(): HasMany

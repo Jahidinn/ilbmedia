@@ -61,3 +61,8 @@ PaymentAttempt::create([
     'mode' => 'test',
     'amount' => 50000,
 ]);
+
+// Show channel-dependent totals in the isolated checkout fixture.
+\App\Models\Setting::updateOrCreate(['key' => 'payment'], ['value' => [
+    'methods' => ['BCA_VA' => ['fixed' => 2500, 'payer' => 'participant'], 'BRI_VA' => ['enabled' => false]],
+]]);

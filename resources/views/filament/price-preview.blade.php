@@ -8,7 +8,7 @@
     </form>
     @if($result)<x-filament::section heading="Ringkasan harga">
         <dl class="space-y-2">
-            @foreach(['unit'=>'Subtotal','promo'=>'Potongan promo','voucher'=>'Potongan voucher','tax_base'=>'Dasar pajak','tax'=>'Pajak','total'=>'Total'] as $field=>$label)
+            @foreach(['unit'=>'Subtotal','promo'=>'Potongan promo','voucher'=>'Potongan voucher','tax_base'=>'Dasar pajak','tax'=>'Pajak','platform_fee'=>'Biaya platform','total'=>'Total'] as $field=>$label)
                 <div class="flex justify-between gap-3"><dt>{{ $label }}</dt><dd>{{ \App\Services\Labels::rupiah($result[$field]) }}</dd></div>
             @endforeach
         </dl>

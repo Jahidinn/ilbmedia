@@ -13,7 +13,7 @@
             </form>
         @else
             <p>Masuk dengan tautan email untuk melihat semua pesanan yang memakai alamat email tersebut.</p>
-            <a class="text-link" href="{{ route('track') }}">Cek satu pesanan dengan kode</a>
+            <a class="text-link" href="{{ route('track') }}">Cek satu pesanan dengan ID transaksi</a>
         @endif
     </div>
     @if($customer)

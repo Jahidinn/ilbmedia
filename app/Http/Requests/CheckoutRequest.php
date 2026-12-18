@@ -28,6 +28,7 @@ class CheckoutRequest extends FormRequest
             'email' => ['required', 'email:rfc', 'max:190'],
             'whatsapp' => ['required', 'string', 'max:35'],
             'voucher' => ['nullable', 'exclude_unless:type,paid', 'string', 'max:60'],
+            'expected_total' => ['sometimes', 'exclude_unless:type,paid', 'integer', 'min:0'],
             'cart' => [Rule::excludeIf(! $paid), 'required', 'array', 'min:1', 'max:'.Pricing::MAX_UNITS],
             'cart.*' => ['array:package_id,quantity,event_name,event_date,event_notes'],
             'cart.*.package_id' => ['required', 'integer', 'min:1'],

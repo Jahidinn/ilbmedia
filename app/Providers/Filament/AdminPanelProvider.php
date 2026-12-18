@@ -15,6 +15,7 @@ use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -45,14 +46,16 @@ class AdminPanelProvider extends PanelProvider
             ->profile()
             ->multiFactorAuthentication([AppAuthentication::make()->recoverable()])
             ->brandName('ILB Media Admin')
-            ->darkMode(isForced: true)
+            ->darkMode(false)
             ->viteTheme('resources/css/admin.css')
+            ->renderHook(PanelsRenderHook::SCRIPTS_AFTER, fn () => app(\Illuminate\Foundation\Vite::class)('resources/js/pickers.js'))
+            ->renderHook(PanelsRenderHook::GLOBAL_SEARCH_AFTER, fn () => view('filament.public-home-link'))
             ->sidebarWidth('17rem')
             ->sidebarCollapsibleOnDesktop()
             ->unsavedChangesAlerts()
             ->navigationGroups(['Operasional', 'Bisnis', 'Website', 'Pengaturan', 'Bantuan'])
             ->colors([
-                'primary' => Color::hex('#70C5F3'),
+                'primary' => Color::hex('#064580'),
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')

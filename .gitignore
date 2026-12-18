@@ -17,3 +17,7 @@
 /playwright-report/
 /auth.json
 *.log
+
+!.env.docker.example
+!.env.production.example
+/backups/

@@ -1,17 +1,18 @@
 @theme static {
     --color-ilb-navy: #132745;
-    --color-ilb-deep: #101f38;
+    --color-ilb-deep: #064580;
     --color-ilb-sky: #a7caff;
-    --color-ilb-blue: #28528b;
-    --color-ilb-paper: #f7f9fc;
+    --color-ilb-blue: #08569e;
+    --color-ilb-paper: #f5f8fc;
     --color-ilb-soft: #edf3fa;
-    --color-ilb-ink: #172c47;
-    --color-ilb-muted: #4e6375;
-    --color-ilb-line: #dce6ef;
+    --color-ilb-ink: #122c4b;
+    --color-ilb-muted: #486077;
+    --color-ilb-line: #dee7f1;
 }
 
 :root {
-    --ilb-shell: #101f38;
+    --ilb-shell: var(--color-ilb-deep);
+    --ilb-control-radius: 11px;
     --ilb-shell-panel: #1c3354;
     --ilb-shell-raised: #253e60;
     --ilb-shell-edge: #4b6485;

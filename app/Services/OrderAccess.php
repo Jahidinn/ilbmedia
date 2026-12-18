@@ -43,7 +43,10 @@ class OrderAccess
 
     public function grant(Request $request, Order $order): void
     {
-        $request->session()->regenerate();
+        $request->session()->regenerate(true);
+        if ($request->session()->get('checkout_key') !== $order->checkout_key) {
+            $request->session()->forget('order_links.'.$order->id);
+        }
         $request->session()->put('orders.'.$order->id, [
             'expires' => now()->addHours(12)->timestamp,
             'version' => $order->access_version,
@@ -53,7 +56,9 @@ class OrderAccess
     public function authorize(Request $request, Order $order): void
     {
         $customer = $this->customer($request);
-        if ($customer && $customer->id === $order->customer_id && hash_equals($order->customer_snapshot['email'], $customer->email)) {
+        if ($customer && $customer->id === $order->customer_id
+            && $request->session()->get('customer_portal.versions.'.$order->id) === $order->access_version
+            && hash_equals($order->customer_snapshot['email'], $customer->email)) {
             return;
         }
 
@@ -64,7 +69,7 @@ class OrderAccess
     public function customer(Request $request): ?Customer
     {
         $session = $request->session()->get('customer_portal');
-        if (! is_array($session) || $session['expires'] < now()->timestamp) {
+        if (! is_array($session) || ! isset($session['versions']) || $session['expires'] < now()->timestamp) {
             return null;
         }
 
