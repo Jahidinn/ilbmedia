@@ -6,7 +6,7 @@ export function animateIn(element, delay = 0) {
 
     element.animate(
         [{ opacity: .35, transform: 'translateY(8px)' }, { opacity: 1, transform: 'translateY(0)' }],
-        { duration: 300, delay, easing },
+        { duration: 300, delay, easing, fill: 'backwards' },
     )
 }
 

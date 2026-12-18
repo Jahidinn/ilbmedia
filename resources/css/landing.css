@@ -536,3 +536,60 @@
 @supports (grid-template-rows: subgrid) {
     .landing-plan { grid-template-rows: subgrid; grid-row: span 2; }
 }
+
+/* Homepage interactions stay local to the storefront landing page. */
+.landing .landing-hero h1 { text-wrap: balance; }
+.landing .landing-lead { text-wrap: pretty; }
+.landing .landing-plan:focus-within {
+    box-shadow: 0 0 0 3px rgb(8 86 158 / 10%);
+}
+.landing summary:active { color: var(--ilb-accent); }
+
+@media (hover: hover) and (pointer: fine) {
+    .landing .landing-plan:hover {
+        box-shadow: 0 6px 18px rgb(19 39 69 / 8%);
+    }
+    .landing summary:hover { color: var(--ilb-accent); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .landing {
+        --landing-ease: cubic-bezier(.22, 1, .36, 1);
+    }
+    .landing .hero-profile {
+        animation: ilb-profile-enter 420ms var(--landing-ease);
+    }
+    .landing .landing-plan {
+        transition: border-color 180ms, box-shadow 220ms, translate 220ms var(--landing-ease);
+    }
+    .landing summary { transition: color 160ms; }
+    .landing summary > .icon { transition: transform 220ms var(--landing-ease); }
+    .landing :is(.hero-actions .primary, .hero-profile .icon-button, .text-link) .icon {
+        transition: translate 200ms var(--landing-ease);
+    }
+    .landing :is(.hero-profile .icon-button, .client-controls button) {
+        transition: scale 140ms, opacity 180ms;
+    }
+    .landing :is(.hero-profile .icon-button, .client-controls button):active { scale: .94; }
+
+    @media (hover: hover) and (pointer: fine) {
+        .landing .landing-plan:hover { translate: 0 -2px; }
+        .landing .hero-actions .primary:hover .icon { translate: 3px 0; }
+        .landing :is(.hero-profile .icon-button, .text-link):hover .icon { translate: 2px -2px; }
+    }
+
+    /* Preserve native disclosure and keyboard behavior in older browsers. */
+    @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+        .landing details::details-content {
+            interpolate-size: allow-keywords;
+            block-size: 0;
+            overflow: clip;
+            transition: block-size 220ms ease, content-visibility 220ms allow-discrete;
+        }
+        .landing details[open]::details-content { block-size: auto; }
+    }
+}
+
+@keyframes ilb-profile-enter {
+    from { opacity: .7; translate: 0 6px; }
+}
