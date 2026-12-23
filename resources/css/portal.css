@@ -1,0 +1,201 @@
+/* Order header and progress */
+.order-page {
+    --portal-gap: 20px;
+    --portal-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+}
+.order-page .order-masthead {
+    margin-bottom: 24px;
+    padding: 0;
+    border: 0;
+}
+.order-page .order-masthead:has(.checkout-steps) {
+    display: grid;
+    grid-template-columns: var(--portal-columns);
+    align-items: center;
+    gap: var(--portal-gap);
+}
+.order-page .order-masthead .checkout-heading { margin: 0; }
+.order-page .section-heading { align-items: center; }
+.order-page .order-heading { min-width: 0; overflow-wrap: anywhere; }
+.order-page .order-heading .page-mark { display: none; }
+.order-page .order-heading h1 { letter-spacing: -.045em; }
+.order-page .order-heading p { font-size: .875rem; margin: 0; }
+.order-page .order-heading bdi { color: var(--navy); font-weight: 600; user-select: all; }
+.order-page .item-status { border-radius: 20px; padding: 5px 11px; font-size: .75rem; line-height: 1.45; }
+.order-page .order-heading .item-status { margin-top: 6px; }
+.order-page [data-status^=pending], .order-page [data-status=under_review] { background: #fff1d5; color: #804609; }
+.order-page :is([data-status=cancelled], [data-status=rejected], [data-status=revision_required], [data-status=expired]) {
+    background: #ffebee;
+    color: #982039;
+}
+.order-page .panel {
+    border-color: var(--line);
+    border-radius: 20px;
+    background: white;
+    box-shadow: 0 8px 26px #13274508;
+}
+.order-page .primary { background: var(--navy); }
+.order-page .primary:hover { background: var(--ink); }
+
+/* Payment methods and order quote */
+.order-page [data-payment-status] { margin: 0 0 24px; display: grid; min-width: 0; }
+.order-page .panel.order-pay:has(.payment-method) {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+    gap: 0;
+}
+[data-payment-initial="pending"]:has(.payment-method) .payment-overview > :not([data-payment-feedback]) { display: none; }
+[data-payment-initial="pending"]:has(.payment-method) .payment-overview:has([data-payment-feedback]:empty) { display: none; }
+.order-pay:has(.payment-method) .payment-overview { margin-bottom: 12px; }
+.order-page .payment-method {
+    grid-template-columns: var(--portal-columns);
+    gap: var(--portal-gap);
+    align-items: start;
+}
+.payment-choices, .payment-receipt { display: grid; gap: 14px; min-width: 0; }
+.order-page .payment-method h2:first-child { margin: 0 0 4px; letter-spacing: -.03em; font-size: 1.2rem; }
+.payment-receipt h2 { display: flex; align-items: center; gap: 10px; }
+.order-page .method-category { border-radius: 15px; }
+.order-page .method-category > summary { padding: 14px 16px; min-height: 54px; font-size: .9375rem; }
+.order-page .method-category[open] { background: var(--ilb-field); }
+.order-page .method-category .method-tile { padding: 12px; border-radius: 12px; }
+.payment-choices { container-type: inline-size; }
+.payment-choices .method-group { grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 555px) {
+    .payment-choices .method-group { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.payment-items { display: grid; gap: 6px; }
+.payment-items > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--ilb-field);
+    overflow-wrap: anywhere;
+}
+.payment-items span { flex: none; font-weight: 650; }
+.payment-receipt .pay-breakdown { gap: 12px; background: transparent; padding: 0; margin: 4px 0; }
+.payment-receipt dt, .payment-receipt small { color: var(--muted); }
+.payment-receipt .pay-breakdown > div { flex-wrap: wrap; }
+.payment-receipt .pay-breakdown > div:last-child { padding-top: 16px; align-items: center; }
+.payment-receipt .pay-breakdown > div:last-child dt { color: var(--ink); }
+.payment-receipt [data-pay-total] { font: 800 1.5rem/1.25 'Manrope Variable', sans-serif; letter-spacing: -.04em; }
+.payment-receipt .primary, .item-body [data-submit-material] .primary { min-height: 50px; }
+.payment-receipt small { font-size: .8125rem; }
+
+/* Active payment instructions and receipts */
+.payment-overview .eyebrow { margin: 0 0 6px; font-weight: 600; }
+.order-page .payment-overview h2 { font-size: 1.625rem; letter-spacing: -.04em; }
+.payment-overview .payment-state { margin: 8px 0 0; font-size: .875rem; }
+.payment-overview small { display: block; margin-top: 6px; }
+.order-page .portal-side .order-pay { background: var(--ilb-shell); color: white; border-color: transparent; }
+.portal-side .payment-overview :is(.eyebrow, .payment-state, small) { color: #d4e4f4; }
+.portal-side .payment-overview h2 { color: white; }
+.order-page .payment-deadline { padding: 16px; border-radius: 14px; }
+.order-page .payment-instructions { align-content: start; overflow-wrap: anywhere; }
+.payment-code {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 12px 16px;
+    margin-top: 8px;
+    background: var(--ilb-field);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+}
+.payment-code .payment-number { color: var(--navy); letter-spacing: .035em; }
+.payment-instructions .qr { max-width: 100%; height: auto; padding: 10px; border-radius: 14px; }
+.payment-instructions:has(.qr) > :is(p, .text-link) { justify-self: center; text-align: center; }
+
+/* Publication workspace */
+.order-page .portal-workspace { gap: var(--portal-gap); }
+.order-page .portal-items { grid-template-columns: minmax(0, 1fr); }
+.order-page .portal-items > h2 { margin: 0; font-size: 1.25rem; }
+.order-page .order-item > summary { padding-block: 18px; }
+.order-page .order-item-heading { flex: 1; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; }
+.order-item-heading strong { font: 750 1.125rem/1.35 'Manrope Variable', sans-serif; letter-spacing: -.025em; }
+.order-item-heading small { grid-column: 1; font-weight: 500; color: var(--muted); }
+.order-item-heading .item-status { grid-area: 1 / 2 / 3 / 3; align-self: center; }
+.order-page .publication-track {
+    max-width: none;
+    background: var(--ilb-field);
+    padding: 18px 10px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+}
+.order-page .publication-track li { justify-items: center; text-align: center; padding: 0; font-weight: 600; }
+.order-page .publication-track li:not(:last-child)::before { inset-inline: calc(50% + 10px) calc(-50% + 10px); }
+.order-page .publication-track .track-mark { background-color: white; }
+.order-page .publication-track :is(.is-complete, [aria-current]) .track-mark { background: var(--navy); }
+.order-page .item-body > h3 { font-size: 1.125rem; margin-bottom: 14px; letter-spacing: -.025em; }
+.order-page .item-body > h3:not(:first-of-type) { margin-top: 28px; }
+.order-page .posting-method { gap: 10px; min-width: 0; }
+.order-page .posting-method label {
+    flex: 1 1 210px;
+    min-height: 48px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 14px;
+}
+.order-page .posting-method label:has(:checked) { border-color: var(--navy); background: #f0f6fc; }
+.order-page .item-next-step { font-size: .875rem; max-width: none; border: 0; padding: 12px 14px; border-radius: 12px; }
+.order-page .item-body .publication { padding: clamp(14px, 2vw, 20px); border-radius: 16px; }
+.order-page .poster-add { border-color: #93adc5; background: var(--ilb-field); color: var(--navy); border-radius: 14px; }
+.order-page .poster-add:hover { border-color: var(--navy); background: var(--soft); }
+.order-page :is(textarea, select) { font-weight: 450; }
+.order-page .portal-help .actions { display: grid; gap: 8px; }
+.order-page .portal-help form { border-top: 1px solid var(--line); padding-top: 14px; }
+.order-page .portal-help form button { width: 100%; font-size: .8125rem; }
+.order-timeline { display: grid; padding: 0 0 4px; margin: 0; list-style: none; }
+.order-timeline li { position: relative; padding: 0 0 16px 20px; font-size: .875rem; }
+.order-timeline li::before {
+    content: "";
+    position: absolute;
+    top: 6px;
+    left: 0;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--navy);
+}
+.order-timeline li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    inset: 15px auto -6px 4px;
+    width: 1px;
+    background: var(--ilb-edge);
+}
+.order-timeline time { display: block; font-size: .75rem; color: var(--muted); }
+
+@media (min-width: 761px) {
+    .payment-receipt { position: sticky; top: 88px; }
+    .order-page [data-payment-status]:has(.payment-instructions) {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+        grid-template-rows: auto 1fr;
+        column-gap: 28px;
+        align-items: start;
+    }
+    .order-page .payment-instructions { grid-column: 2; grid-row: 1 / 3; border-left: 1px solid var(--line); padding-left: 28px; }
+}
+@media (max-width: 760px) {
+    .order-page { --portal-columns: minmax(0, 1fr); --portal-gap: 16px; }
+    .ilb-inner .order-page .order-heading h1 { font-size: 1.75rem; }
+    .order-page .section-heading { align-items: start; flex-direction: column; gap: 10px; }
+    .order-page .order-heading .item-status { margin: 0; }
+    .order-page .portal-workspace { grid-template-columns: minmax(0, 1fr); }
+    .order-page .portal-side { display: contents; }
+    .order-page .portal-main { grid-area: auto; order: 1; }
+    .order-page .portal-history { order: 3; }
+    .order-page .portal-side .order-pay { order: 2; }
+    .order-page .order-item-heading { grid-template-columns: minmax(0, 1fr); }
+    .order-page .order-item-heading .item-status { grid-area: auto; margin-top: 4px; }
+    .order-page .publication-track { padding: 14px 4px; }
+    .order-page .publication-track li { font-size: .72rem; }
+    .order-page [data-submit-material] .primary { width: 100%; }
+    .order-page :is(input, button, textarea, select, summary) { scroll-margin-block: 92px; }
+}

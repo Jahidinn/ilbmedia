@@ -971,6 +971,18 @@ bindPortal(document.querySelector('[data-order-portal]'))
 function bindPortal(portal) {
     if (!portal) return
     portal?.addEventListener('click', async event => {
+        const copyNumber = event.target.closest('[data-copy-number]')
+        if (copyNumber) {
+            const number = copyNumber.closest('.payment-code').querySelector('.payment-number')
+            try {
+                await navigator.clipboard.writeText(number.textContent.trim())
+                toast('Nomor pembayaran disalin.')
+            } catch {
+                window.getSelection()?.selectAllChildren(number)
+                toast('Nomor dipilih. Gunakan perintah Salin di perangkat Anda.')
+            }
+            return
+        }
         const button = event.target.closest('[data-copy-qr]')
         if (!button) return
         const input = button.closest('.sandbox-qr').querySelector('input')

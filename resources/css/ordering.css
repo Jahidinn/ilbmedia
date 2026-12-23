@@ -24,9 +24,6 @@ button[aria-busy=true] .icon { display: none; }
 @keyframes order-pop { 40% { transform: scale(1.045); } }
 @keyframes order-arrive { from { opacity: .2; transform: translateY(6px); } }
 
-.portal-main .order-pay { display: grid; margin: 0 0 16px; min-width: 0; }
-.portal-main .order-pay .eyebrow { margin-bottom: 4px; }
-.portal-main .order-pay p { margin-block: 4px; }
 .payment-method, .method-group, .content-modes { min-inline-size: 0; }
 .method-group, .content-modes { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
 .method-group legend, .content-modes legend { font-size: .82rem; font-weight: 650; color: var(--muted); margin-bottom: 8px; }
@@ -83,7 +80,6 @@ button[aria-busy=true] .icon { display: none; }
 .content-modes[disabled] { cursor: progress; opacity: .7; }
 .payment-method > .form-feedback { margin: 0; }
 @media (max-width: 620px) {
-    .portal-main .order-pay { padding: 14px; }
     .method-group { gap: 8px; }
     .method-tile strong { font-size: .84rem; }
 }

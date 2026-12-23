@@ -5,6 +5,13 @@
 @endphp
 @if($timeline->isNotEmpty())
     <details class="panel order-item portal-history" data-portal-history><summary>Riwayat pesanan <x-ilb-icon name="chevron-down" :size="18"/></summary>
-        <ul class="feature-list">@foreach($timeline as $entry)<li>{{ $labels::date($entry->created_at) }} · {{ $timelineLabels[$entry->action] }}</li>@endforeach</ul>
+        <ol class="order-timeline">
+            @foreach($timeline as $entry)
+                <li>
+                    <strong>{{ $timelineLabels[$entry->action] }}</strong>
+                    <time datetime="{{ $entry->created_at->toAtomString() }}">{{ $labels::date($entry->created_at) }}</time>
+                </li>
+            @endforeach
+        </ol>
     </details>
 @endif

@@ -8,6 +8,7 @@
 @import "./pickers.css";
 @import "./ordering.css";
 @import "./checkout.css";
+@import "./portal.css";
 @source "../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php";
 @source "../views/**/*.blade.php";
 
@@ -254,17 +255,6 @@ textarea { resize: vertical; }
 .preline { white-space: pre-wrap; overflow-wrap: anywhere; }
 .page-title { margin: 0 0 24px; }
 /* Purchase and order workspaces */
-.checkout-steps {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    max-width: 42rem;
-    list-style: none;
-    padding: 0;
-    margin: 0 0 24px;
-    gap: 8px;
-}
-.checkout-steps li { font-size: .8125rem; color: var(--muted); border-top: 2px solid var(--line); padding-block: 8px; }
-.checkout-steps [aria-current] { color: var(--navy); font-weight: 600; border-color: var(--navy); }
 .checkout-heading, .checkout-grid {
     display: grid;
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
@@ -604,16 +594,6 @@ input::placeholder, textarea::placeholder { color: #657991; }
 
 .checkout-heading { align-items: center; margin: 5px 0 18px; }
 .checkout-heading h1 { margin: 0; }
-.checkout-heading .checkout-steps {
-    width: 100%;
-    margin: 0;
-    padding: 4px;
-    gap: 3px;
-    background: var(--ilb-panel-raised);
-    border-radius: 9px;
-}
-.checkout-heading .checkout-steps li { border: 0; border-radius: 6px; padding: 7px 5px; text-align: center; }
-.checkout-heading .checkout-steps [aria-current] { background: var(--ilb-panel); color: var(--ilb-mint-ink); }
 .identity-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .identity-grid label:first-child { grid-column: 1 / -1; }
 .site-page .order-masthead { background: transparent; padding: 0 0 14px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; }
@@ -630,8 +610,6 @@ input::placeholder, textarea::placeholder { color: #657991; }
 }
 .access-confirmation .form { margin: 16px 0 0; }
 
-.portal-history .feature-list { display: grid; gap: 6px; font-size: .8125rem; margin-bottom: 12px; }
-.portal-history .feature-list li { margin: 0; padding-top: 7px; border-top: 1px solid var(--ilb-divider); }
 .portal-side .portal-history { padding-block: 0; box-shadow: none; }
 .portal-side .portal-help { order: 4; }
 @media (max-width: 760px) {

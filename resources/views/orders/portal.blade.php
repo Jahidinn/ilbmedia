@@ -9,9 +9,9 @@
         <div class="section-heading">
             <div class="order-heading">
                 <span class="page-mark"><x-ilb-icon name="clipboard-list" :size="20"/></span>
-                <div><h1>Detail pesanan</h1><p>ID transaksi <bdi>{{ $order->code }}</bdi> · {{ $order->items->count() }} item</p>
+                <div><h1>{{ $pending ? 'Pembayaran' : 'Detail pesanan' }}</h1><p>ID transaksi <bdi>{{ $order->code }}</bdi> · {{ $order->items->count() }} item</p>
                     @if($order->type !== 'paid' && $order->invoice)<p>No. pengajuan <bdi>{{ $order->invoice->number }}</bdi></p>@endif</div>
-                <span class="item-status">{{ $labels::status($order->status) }}</span>
+                <span class="item-status" data-status="{{ $order->status }}">{{ $labels::status($order->status) }}</span>
             </div>
             @if($order->canDownloadCustomerDocument())<a class="button outline" href="{{ route('orders.invoice',$order) }}">{{ $order->type === 'paid' ? 'Unduh invoice PDF' : 'Unduh bukti pengajuan PDF' }}</a>@endif
         </div>
@@ -23,6 +23,7 @@
             <x-publication-track :status="$order->status" :paid="$order->type === 'paid'"/>
         @endif
     </div>
+    @if($pending) @include('orders.payment') @endif
     <div class="portal-workspace">
     <aside class="portal-side">
     @if(!$pending) @include('orders.payment') @endif
@@ -35,15 +36,15 @@
     </div>
     </aside>
     <div class="portal-main">
-    @if($pending) @include('orders.payment') @endif
     <div class="portal-items">
+    @if($pending)<h2>Detail pesanan</h2>@endif
     @foreach($order->items as $item)
         <details class="panel order-item" @if($loop->first) open @endif id="item-{{ $item->id }}">
             <summary>
                 <span class="order-item-heading">
                     <strong>{{ $item->event_name }}</strong>
                     <small>{{ $item->package_snapshot['name'] }} · {{ $item->publications->count() }} publikasi</small>
-                    <span class="item-status">{{ $labels::status($item->status) }}</span>
+                    <span class="item-status" data-status="{{ $item->status }}">{{ $labels::status($item->status) }}</span>
                 </span>
                 <x-ilb-icon name="chevron-down" :size="18"/>
             </summary>

@@ -1,11 +1,16 @@
 @if($order->invoice && $order->type === 'paid')
     <div class="panel order-pay" @if($pending) data-channels="{{ implode(',', $channels) }}" data-payment-status="{{ route('orders.status',$order) }}" data-payment-initial="{{ $order->payment_status }}" data-attempt-initial="{{ $attempt?->status }}" data-payment-ready="{{ $attempt?->status === 'pending' && !empty($attempt->actions) ? '1' : '0' }}" @endif>
-        <div><p class="eyebrow">Pembayaran</p>@if(!$pending || !$channels || in_array($attempt?->status, ['pending','creating','unknown','failed_payment','late_paid_review'],true))
+        <div class="payment-overview">
+            <p class="eyebrow">Pembayaran</p>
+            @if(!$pending || !$channels || in_array($attempt?->status, ['pending','creating','unknown','failed_payment','late_paid_review'],true))
                 <h2>{{ $labels::rupiah($order->totals['total']) }}</h2>
                 @if(!empty($order->totals['platform_fee']) || !empty($order->totals['payment_fee']))
                     <small>Termasuk biaya platform {{ $labels::rupiah($order->totals['platform_fee'] ?? 0) }} dan pembayaran {{ $labels::rupiah($order->totals['payment_fee'] ?? 0) }}</small>
                 @endif
-            @endif<p>{{ $labels::status($order->payment_status) }}</p><p class="form-feedback" aria-live="polite" data-payment-feedback></p></div>
+            @endif
+            <p class="payment-state">{{ $labels::status($order->payment_status) }}</p>
+            <p class="form-feedback" aria-live="polite" data-payment-feedback></p>
+        </div>
         @if($pending)
             @php($methods = \App\Services\MidtransMethod::LABELS)
             @if($attempt?->status === 'pending')
@@ -28,7 +33,10 @@
                             <div>Kode perusahaan <strong>{{ $instructions['BILL']['code'] }}</strong></div>
                         @endif
                         <div>{{ $instructions->has('VA') ? 'Nomor Virtual Account' : 'Kode pembayaran' }}
-                            <strong class="payment-number">{{ $instructions->first()['value'] }}</strong>
+                            <div class="payment-code">
+                                <strong class="payment-number">{{ ($instructions->get('VA') ?? $instructions->get('BILL'))['value'] }}</strong>
+                                <button type="button" class="button outline" data-copy-number>Salin nomor</button>
+                            </div>
                         </div>
                         <p>Bayar sesuai nominal di atas melalui aplikasi bank atau ATM.</p>
                     @endif

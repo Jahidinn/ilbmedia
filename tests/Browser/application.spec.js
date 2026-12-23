@@ -188,6 +188,10 @@ test('keranjang AJAX, checkout, upload, autosave, slot dan PDF', async ({ page, 
     await expect(item.locator('.item-status')).toHaveText('Lengkapi materi')
     await expect(item.locator('.publication-track [aria-current=step]')).toHaveText('Materi')
     await expect(item.locator('.item-next-step')).toBeVisible()
+    const history = page.locator('[data-portal-history]')
+    await history.locator('summary').click()
+    await expect(history.locator('time').first()).toBeVisible()
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
     await capture(page, 'portal', testInfo.project.name)
     await item.getByRole('textbox', { name: /Caption/ }).fill('Caption browser')
     await expect(item.locator('[data-draft-form] .form-feedback')).toContainText('Draf tersimpan')
@@ -520,6 +524,9 @@ test('Advance dengan dua konten dan jadwal independen', async ({ page }, testInf
 test('Advance kartu pembayaran dan submit AJAX', async ({ page }, testInfo) => {
     await advanceOrder(page, false)
     const panel = page.locator('.payment-method')
+    await expect(page.locator('.checkout-steps [aria-current]')).toHaveText('Pembayaran')
+    await expect(panel.locator('.payment-items')).toContainText('Advance')
+    await capture(page, 'pembayaran', testInfo.project.name)
     await expect(panel.locator('[name=channel]:checked')).toHaveValue('QRIS')
     await expect(panel.getByText('BRI Virtual Account')).toHaveCount(0)
     await expect(panel.locator('.method-icon img')).toHaveCount(8)
@@ -538,10 +545,14 @@ test('Advance kartu pembayaran dan submit AJAX', async ({ page }, testInfo) => {
     await panel.scrollIntoViewIfNeeded()
     if (process.env.ILB_UI_SCREENSHOTS) await panel.screenshot({ style: '.site-mobile-tabs, body > header, #feedback { visibility: hidden !important; }', path: process.env.ILB_UI_SCREENSHOTS+'/metode-'+testInfo.project.name+'.png' })
     await page.route('**/orders/*/pay', async route => {
-        await route.fulfill({ json: { html: '<div class="order-pay">Instruksi VA uji</div>' } })
+        await route.fulfill({ json: { html: '<div class="order-pay"><div class="payment-code"><strong class="payment-number">1234567890</strong><button data-copy-number>Salin nomor</button></div></div>' } })
     })
     await panel.getByText('Lanjutkan pembayaran').click()
-    await expect(page.getByText('Instruksi VA uji')).toBeVisible()
+    await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: async value => { window.copiedPaymentNumber = value } },
+    }))
+    await page.getByRole('button', { name: 'Salin nomor' }).click()
+    expect(await page.evaluate(() => window.copiedPaymentNumber)).toBe('1234567890')
     expect(await page.evaluate(() => window.checkoutMarker)).toBe(true)
 })
 

@@ -320,7 +320,9 @@ class MidtransTest extends TestCase
                 'va_numbers' => [['bank' => 'bca', 'va_number' => '12345678']],
             ]);
         }]);
-        $this->postJson($pay, ['channel' => 'BCA_VA', 'payment_fee' => 3398])->assertOk()->assertJsonStructure(['html']);
+        $response = $this->postJson($pay, ['channel' => 'BCA_VA', 'payment_fee' => 3398])->assertOk()->assertJsonStructure(['html']);
+        $this->assertStringContainsString('class="payment-number">12345678</strong>', $response->json('html'));
+        $this->assertStringContainsString('data-copy-number', $response->json('html'));
         $this->postJson($pay, ['channel' => 'BCA_VA', 'payment_fee' => 3398])->assertOk();
         Http::assertSentCount(1);
         $this->assertSame(29898, $order->refresh()->totals['total']);

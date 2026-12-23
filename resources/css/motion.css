@@ -35,21 +35,7 @@
     .site-app-shell :is(.button, .site-mobile-tabs a):active,
     .fi-body :is(.fi-btn, .fi-sidebar-item-btn, .fi-ac-icon-btn):active { scale: .97; }
 
-    .checkout-heading .checkout-steps { position: relative; isolation: isolate; }
-    .checkout-heading .checkout-steps li { position: relative; }
-    .checkout-heading .checkout-steps li[aria-current] { background: transparent; }
-    .checkout-heading .checkout-steps::before {
-        content: '';
-        position: absolute;
-        z-index: -1;
-        inset: 4px auto 4px 4px;
-        width: calc((100% - 14px) / 3);
-        border-radius: 6px;
-        background: var(--ilb-panel);
-        transition: translate 280ms var(--ilb-spring);
-    }
-    .checkout-heading .checkout-steps:has(li:nth-child(2)[aria-current])::before { translate: calc(100% + 3px); }
-    .checkout-heading .checkout-steps:has(li:nth-child(3)[aria-current])::before { translate: calc(200% + 6px); }
+    .checkout-steps li::before { transition: background-color .2s, border-color .2s; }
 
     .site-app-shell .mobile-drawer[open] { animation: ilb-drawer-in 240ms cubic-bezier(.22, 1, .36, 1) both; }
 

@@ -29,14 +29,9 @@
 .ilb-inner .form :is(input, select, textarea):not([type=checkbox], [type=radio], [type=file]):enabled {
     background-color: #fff;
 }
-.ilb-inner .site-page :is(.detail-summary, .order-pay) {
+.ilb-inner .site-page .detail-summary {
     background: linear-gradient(155deg, #edf5ff, #fff 65%);
     border-color: #d3e2f4;
-}
-.ilb-inner .checkout-heading .checkout-steps [aria-current] {
-    background: var(--ilb-shell);
-    color: white;
-    border-radius: 8px;
 }
 .ilb-inner .help-masthead {
     background: radial-gradient(ellipse at 90% 120%, #345e84, transparent 65%), #133259;
