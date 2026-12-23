@@ -11,7 +11,6 @@ button[aria-busy=true]::before {
 button[aria-busy=true] .icon { display: none; }
 .checkout-summary[aria-busy=true] [data-total] { opacity: .5; }
 .checkout-steps .is-done::before { content: "✓ "; color: var(--ilb-mint-ink); }
-.checkout-option:has([data-quantity]:not([hidden])) { background: var(--ilb-field); border-color: var(--ilb-accent); }
 .checkout-option [data-quantity] { color: var(--ilb-accent); font-weight: 750; }
 @media (prefers-reduced-motion: no-preference) {
     #main[aria-busy=true]::before { animation: order-progress 1.5s ease-out both; }

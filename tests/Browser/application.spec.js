@@ -86,7 +86,7 @@ test('landing, menu, pencarian panduan dan layout responsif', async ({ page, isM
         expect(response.status(), path).toBe(200)
         await expect(page.locator('main h1'), path).toBeVisible()
         if (isMobile && path === '/checkout') {
-            await expect(page.locator('main h1')).toHaveCSS('font-size', '19px')
+            await expect(page.locator('main h1')).toHaveCSS('font-size', '28px')
         }
         if (path === '/packages') {
             await expect(page.locator('#paket .landing-pricing')).toHaveCount(1)
@@ -134,6 +134,8 @@ test('keranjang AJAX, checkout, upload, autosave, slot dan PDF', async ({ page, 
     await expect(page.locator('[data-cart-summary]')).toBeHidden()
     await expect(page.locator('[data-cart-voucher]')).toBeHidden()
     await expect(page.locator('[data-empty-cart-link]')).toBeVisible()
+    await expect(page.locator('[data-next]')).toBeHidden()
+    await capture(page, 'keranjang-kosong', testInfo.project.name)
     await page.getByRole('button', { name: 'Tambah Basic' }).click()
     await expect(page.locator('[data-total=publications]')).toHaveText('1')
     await page.getByRole('button', { name: 'Tambah Basic' }).click()
@@ -148,9 +150,26 @@ test('keranjang AJAX, checkout, upload, autosave, slot dan PDF', async ({ page, 
         expect(summary.height).toBeCloseTo(picker.height, 0)
     }
     await capture(page, 'pilih-paket-checkout', testInfo.project.name)
+    if (isMobile) {
+        const jump = page.locator('[data-review]')
+        await expect(jump).toContainText(await page.locator('[data-total=total]').innerText())
+        await jump.click()
+        await expect(page.locator('[data-next]')).toBeInViewport()
+        await capture(page, 'ringkasan', testInfo.project.name)
+    }
     await page.getByRole('button', { name: 'Lanjut isi data' }).click()
     await expect(page.getByRole('heading', { name: 'Data diri dan event' })).toBeVisible()
+    await expect(page.locator('.checkout-steps [aria-current]')).toHaveText('Isi data diri')
+    await expect(page.locator('input[name=name]')).toBeInViewport()
+    await expect(page.locator('main h1')).toHaveText('Checkout')
+    await expect(page.locator('[data-next]')).toBeHidden()
     await capture(page, 'checkout', testInfo.project.name)
+    const firstEvent = page.getByRole('textbox', { name: 'Nama event', exact: true }).first()
+    await firstEvent.fill('Draf event')
+    await page.locator('[data-prev]').click()
+    await expect(page.locator('[data-payment-actions]')).toBeHidden()
+    await page.locator('[data-next]').click()
+    await expect(firstEvent).toHaveValue('Draf event')
     await page.getByRole('textbox', { name: 'Nama atau organisasi' }).fill('Panitia Pengujian')
     await page.getByRole('textbox', { name: 'Email', exact: true }).fill(`browser-${crypto.randomUUID()}@example.test`)
     await page.getByRole('textbox', { name: 'WhatsApp' }).fill('081234567890')

@@ -146,9 +146,17 @@ document.addEventListener('click', async event => {
 function checkout(form) {
     const allowed = [...form.querySelectorAll('[data-quantity]')].map(output => output.dataset.quantity)
     saveCart(Object.fromEntries(Object.entries(cart).filter(([id]) => allowed.includes(id))))
-    const mainFeedback = form.querySelector('.form-feedback')
+    const mainFeedback = form.querySelector('[data-checkout-feedback]')
     const quoteFeedback = form.querySelector('[data-quote-feedback]')
     const selected = form.querySelector('[data-selected]')
+    const next = form.querySelector('[data-next]')
+    const review = form.querySelector('[data-review]')
+    const summary = form.querySelector('.checkout-summary')
+    const heading = form.closest('.checkout-page').querySelector('.checkout-heading')
+    review.addEventListener('click', () => {
+        summary.querySelector('h2').focus({ preventScroll: true })
+        summary.scrollIntoView({ block: 'start', behavior: 'instant' })
+    })
     const eventFields = form.querySelector('[data-event-fields]')
     const eventDrafts = new Map()
     let quote = null
@@ -218,7 +226,14 @@ function checkout(form) {
         form.querySelector('[data-cart-voucher]').hidden = !hasQuote
         form.querySelector('[data-cart-summary]').hidden = !hasQuote
         if (grouped.size === 0) selected.append(node('p', Object.keys(cart).length ? 'Memuat ringkasan...' : 'Keranjang masih kosong.', 'muted'))
-        for (const group of grouped.values()) selected.append(node('p', `${group.title} × ${group.count}`))
+        for (const group of grouped.values()) {
+            const item = node('p')
+            item.append(node('strong', group.title), node('span', `× ${group.count}`))
+            selected.append(item)
+        }
+        review.hidden = !hasQuote
+        if (hasQuote) review.querySelector('strong').textContent = money.format(quote.totals.total)
+        if (next) next.hidden = current !== 1 || !Object.keys(cart).length
         for (const cell of form.querySelectorAll('[data-total]')) {
             const kind = cell.dataset.total
             const value = quote?.totals[kind] ?? 0
@@ -247,7 +262,6 @@ function checkout(form) {
 
     async function update(code = appliedVoucher) {
         const version = ++quoteVersion
-        const summary = form.querySelector('.checkout-summary')
         if (Object.keys(cart).length === 0) {
             summary.removeAttribute('aria-busy')
             quote = null
@@ -290,6 +304,9 @@ function checkout(form) {
     function stage(number) {
         current = number
         for (const section of form.querySelectorAll('[data-stage]')) section.hidden = Number(section.dataset.stage) !== number
+        heading.querySelector('h1').textContent = number === 1 ? 'Keranjang' : 'Checkout'
+        if (next) next.hidden = number !== 1
+        form.querySelector('[data-payment-actions]').hidden = number !== 2
         document.querySelectorAll('.checkout-steps li').forEach((li, index) => {
             if (index + 1 === number) li.setAttribute('aria-current', 'step')
             else li.removeAttribute('aria-current')
@@ -298,7 +315,8 @@ function checkout(form) {
         feedback(mainFeedback, '')
         if (number === 2) fields()
         const active = form.querySelector(`[data-stage="${number}"]`)
-        active.querySelector('h2').scrollIntoView({ block: 'nearest' })
+        active.querySelector('h2').focus({ preventScroll: true })
+        window.scrollTo({ top: 0, behavior: 'instant' })
         animateIn(active)
     }
 

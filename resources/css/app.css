@@ -7,6 +7,7 @@
 @import "./motion.css";
 @import "./pickers.css";
 @import "./ordering.css";
+@import "./checkout.css";
 @source "../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php";
 @source "../views/**/*.blade.php";
 
@@ -283,18 +284,14 @@ textarea { resize: vertical; }
         align-self: stretch;
     }
     .checkout-grid > div { display: flex; flex-direction: column; }
-    .checkout-grid [data-stage="1"] { flex: 1; grid-template-rows: auto 1fr auto; }
-    .checkout-grid [data-next] { align-self: end; }
-    .checkout-summary > .text-link { margin-top: auto; align-self: start; }
+    .checkout-grid [data-stage="1"] { flex: 1; }
 }
-.checkout-option { display: flex; justify-content: space-between; align-items: center; gap: 9px; border-top: 1px solid var(--line); padding-block: 10px; }
 .checkout-option small, .order-item summary small { display: block; }
 .quantity { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .quantity output { min-width: 18px; text-align: center; }
 .summary dl, .publication dl, .insight dl { margin-block: 14px; }
 .summary dl > div, .publication dl > div, .insight dl > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .summary-total { border-top: 1px solid var(--line); padding-top: 10px; font-weight: 800; color: var(--navy); }
-.event-row { border-top: 1px solid var(--line); padding-top: 12px; }
 .order-masthead {
     margin-bottom: 24px;
     padding: clamp(16px, 3vw, 32px);
@@ -617,7 +614,6 @@ input::placeholder, textarea::placeholder { color: #657991; }
 }
 .checkout-heading .checkout-steps li { border: 0; border-radius: 6px; padding: 7px 5px; text-align: center; }
 .checkout-heading .checkout-steps [aria-current] { background: var(--ilb-panel); color: var(--ilb-mint-ink); }
-.checkout-grid .summary h2 .icon { margin-inline-end: 5px; color: var(--ilb-mint-ink); }
 .identity-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .identity-grid label:first-child { grid-column: 1 / -1; }
 .site-page .order-masthead { background: transparent; padding: 0 0 14px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; }
@@ -634,28 +630,6 @@ input::placeholder, textarea::placeholder { color: #657991; }
 }
 .access-confirmation .form { margin: 16px 0 0; }
 
-.checkout-picker { display: grid; gap: 8px; }
-.checkout-picker:empty { display: none; }
-.checkout-picker .checkout-option {
-    min-width: 0;
-    border: 1px solid var(--ilb-edge);
-    background: var(--ilb-field);
-    border-radius: 10px;
-    padding: 9px 11px;
-}
-.checkout-picker .checkout-option:has([data-quantity]:not([hidden])) {
-    border-color: #8aadd6;
-    background: #edf5ff;
-}
-.checkout-package { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.checkout-package .page-mark { flex-basis: 32px; width: 32px; height: 32px; background: #e5effc; color: var(--ilb-accent); }
-.checkout-package strong { overflow-wrap: anywhere; }
-.checkout-picker .quantity { gap: 5px; }
-.checkout-picker .quantity :is(.button, .icon-button) { padding-inline: 8px; }
-.checkout-summary .receipt-voucher { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
-.checkout-summary .receipt-voucher .button { white-space: normal; }
-.checkout-summary [data-selected] p { margin: 0; }
-.checkout-summary [data-selected] p + p { margin-top: 5px; }
 .portal-history .feature-list { display: grid; gap: 6px; font-size: .8125rem; margin-bottom: 12px; }
 .portal-history .feature-list li { margin: 0; padding-top: 7px; border-top: 1px solid var(--ilb-divider); }
 .portal-side .portal-history { padding-block: 0; box-shadow: none; }
@@ -665,15 +639,8 @@ input::placeholder, textarea::placeholder { color: #657991; }
     .checkout-heading { gap: 10px; }
     .checkout-grid .summary { position: static; }
 }
-@media (min-width: 1080px) {
-    .checkout-picker { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; }
-}
 @media (max-width: 660px) {
     .portal-history { order: 3; }
-}
-@media (max-width: 360px) {
-    .checkout-package .page-mark { display: none; }
-    .checkout-summary .receipt-voucher { grid-template-columns: minmax(0, 1fr); }
 }
 
 .footer-links .footer-admin-login { justify-self: start; margin-top: 8px; padding-inline: 12px; color: var(--ilb-shell-text); }

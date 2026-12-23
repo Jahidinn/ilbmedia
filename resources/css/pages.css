@@ -29,7 +29,7 @@
 .ilb-inner .form :is(input, select, textarea):not([type=checkbox], [type=radio], [type=file]):enabled {
     background-color: #fff;
 }
-.ilb-inner .site-page :is(.detail-summary, .checkout-summary, .order-pay) {
+.ilb-inner .site-page :is(.detail-summary, .order-pay) {
     background: linear-gradient(155deg, #edf5ff, #fff 65%);
     border-color: #d3e2f4;
 }
@@ -38,12 +38,6 @@
     color: white;
     border-radius: 8px;
 }
-.ilb-inner .checkout-picker .checkout-option:has([data-quantity]:not([hidden])) {
-    background: #edf5ff;
-    border-color: #8db7df;
-}
-.ilb-inner .checkout-summary [data-empty-cart-link] { display: flex; margin-block: 14px 4px; }
-.ilb-inner .checkout-grid .summary h2 .icon { color: var(--ilb-accent); }
 .ilb-inner .help-masthead {
     background: radial-gradient(ellipse at 90% 120%, #345e84, transparent 65%), #133259;
     border: 0;
