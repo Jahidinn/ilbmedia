@@ -7,7 +7,7 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAACXBIWXM
 async function capture(page, name, project) {
     if (process.env.ILB_UI_SCREENSHOTS && ['desktop', 'android-emulated', 'ios-webkit-emulated'].includes(project)) {
         await page.evaluate(() => document.fonts.ready.then(() => undefined))
-        await page.screenshot({ path: `${process.env.ILB_UI_SCREENSHOTS}/${name}-${project}.png`, animations: 'disabled', fullPage: name === 'beranda' })
+        await page.screenshot({ path: `${process.env.ILB_UI_SCREENSHOTS}/${name}-${project}.png`, animations: 'disabled', fullPage: name === 'beranda' || name.startsWith('pengajuan-') })
     }
 }
 
@@ -678,3 +678,42 @@ test('Admin melihat undangan dan caption sesuai urutan poster pelanggan', async 
     await expect(modal.getByLabel('Caption poster 2')).toBeVisible()
     await expect(modal.getByLabel('Caption poster 2')).toHaveValue('Pembukaan')
 })
+
+for (const slug of ['free', 'kolaborasi']) {
+    test(`pengajuan media partner ${slug}`, async ({ page }, testInfo) => {
+        const free = slug === 'free'
+        await page.goto('/packages')
+        await page.getByRole('link', { name: free ? 'Ajukan Free' : 'Ajukan Kolaborasi', exact: true }).click()
+        await expect(page.locator('main h1')).toHaveText(free ? 'Ajukan Media Partner Free' : 'Ajukan Kolaborasi Evenverse')
+        await expect(page.locator('.application-summary')).toContainText(free ? '1 gambar' : '3 gambar')
+        await expect(page.locator('.checkout-steps [aria-current]')).toHaveText('Isi formulir')
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width)
+        await capture(page, `pengajuan-${slug}`, testInfo.project.name)
+        const form = page.locator('[data-application]')
+        await form.getByLabel('Nama atau organisasi').fill('Panitia Kampus')
+        await form.getByLabel('Email', { exact: true }).fill(`pengajuan-${crypto.randomUUID()}@example.test`)
+        await form.getByLabel('WhatsApp').fill('081234567890')
+        await form.getByLabel('Nama event').fill('Festival Mahasiswa')
+        await form.locator('[name=terms]').check()
+        const url = form.getByLabel(free ? 'Tautan profil Instagram' : 'Tautan event Evenverse')
+        if (free) {
+            const username = form.getByLabel('Nama pengguna Instagram')
+            await username.fill('@festival.kampus')
+            await expect(url).toHaveValue('https://instagram.com/festival.kampus/')
+            await url.fill('https://instagram.com/akun.lain/')
+            await username.fill('festival.mahasiswa')
+            await expect(url).toHaveValue('https://instagram.com/akun.lain/')
+            await form.locator('[name=follow_confirmed]').check()
+        } else {
+            await url.fill('https://evenverse.id/')
+        }
+        const submit = form.getByRole('button', { name: 'Kirim pengajuan' })
+        await submit.click()
+        await expect(form.locator('.form-feedback.error')).toContainText(free ? 'profil Instagram' : 'evenverse.id')
+        await url.fill(free ? 'https://instagram.com/festival.mahasiswa/' : 'https://evenverse.id/festival-mahasiswa')
+        await submit.click()
+        await expect(page.locator('main h1')).toHaveText('Detail pesanan')
+        await expect(page.locator('.order-heading .item-status')).toHaveText('Menunggu verifikasi')
+        await expect(page.locator('.order-pay')).toHaveCount(0)
+    })
+}

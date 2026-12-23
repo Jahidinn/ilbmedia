@@ -685,7 +685,20 @@ function startCountdown(timer) {
     tick()
 }
 
+function bindInstagramProfile(username) {
+    const profile = username.form.elements.instagram_url
+    let generated = ''
+    username.addEventListener('input', () => {
+        // Preserve a profile URL the applicant has edited or pasted.
+        if (profile.value && profile.value !== generated) return
+        const handle = username.value.replace(/^@/, '')
+        generated = /^[a-zA-Z0-9._]{1,30}$/.test(handle) ? `https://instagram.com/${handle}/` : ''
+        profile.value = generated
+    })
+}
+
 function bindInteractiveForms(root) {
+    root.querySelectorAll('[data-application] [name=instagram_username]').forEach(bindInstagramProfile)
     root.querySelectorAll('[data-deadline]').forEach(startCountdown)
     root.querySelectorAll('[data-content-modes], [data-posting-method]').forEach(bindModes)
     for (const form of root.querySelectorAll('[data-slides]')) {

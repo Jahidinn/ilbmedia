@@ -171,3 +171,87 @@
     .checkout-summary .receipt-voucher { grid-template-columns: 1fr; }
     .checkout-summary .receipt-voucher .button { justify-self: stretch; }
 }
+
+/* Free and collaboration applications */
+.site-page.application-page { padding-top: clamp(12px, 1.5vw, 22px); }
+.application-page .checkout-heading { margin: 6px 0 20px; }
+.application-page h1 { text-wrap: balance; }
+.application-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 20px;
+}
+.application-page .panel {
+    min-width: 0;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: white;
+    box-shadow: 0 8px 26px #13274508;
+}
+.application-summary {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: 88px;
+    font-size: .875rem;
+    overflow-wrap: anywhere;
+}
+.application-package {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+}
+.application-package h2 { margin: 0; flex: 1 1 130px; letter-spacing: -.03em; }
+.application-package strong {
+    padding: 4px 10px;
+    font-size: .75rem;
+    font-weight: 650;
+    border-radius: 20px;
+    background: var(--ilb-mint);
+    color: var(--ilb-mint-ink);
+}
+.application-summary .feature-list { margin: 14px 0 18px; }
+.application-summary .feature-list li { align-items: start; gap: 10px; margin-bottom: 9px; }
+.application-summary .feature-list .icon { flex: none; color: var(--navy); margin-top: 3px; }
+.application-summary h3 { padding-top: 18px; border-top: 1px solid var(--line); }
+.application-summary .button { width: 100%; }
+.application-form { display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr); }
+.application-form fieldset { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.application-form fieldset + fieldset, .application-submit { border-top: 1px solid var(--line); }
+.application-form legend {
+    float: left;
+    width: 100%;
+    font: 750 1.2rem/1.3 'Manrope Variable', sans-serif;
+    letter-spacing: -.035em;
+    color: var(--ink);
+}
+.application-form fieldset + fieldset legend { padding-top: 20px; }
+.application-form fieldset p { margin: -6px 0 2px; font-size: .875rem; }
+.application-form label { font-size: .875rem; }
+.application-form small { font-weight: 450; color: var(--muted); }
+.application-form :is(input:not([type=checkbox]), textarea) { margin-top: 6px; font-weight: 450; min-width: 0; }
+.application-form input[type=checkbox] { accent-color: var(--navy); }
+.application-form .check { font-weight: 500; overflow-wrap: anywhere; }
+.application-event { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.application-event label:last-child { grid-column: 1 / -1; }
+.application-submit { display: grid; gap: 12px; padding-top: 20px; }
+.application-submit p { display: flex; align-items: start; gap: 10px; padding: 14px; margin: 0; background: var(--ilb-field); border-radius: 12px; font-size: .875rem; }
+.application-submit .icon { flex: none; }
+.application-submit p .icon { margin-top: 2px; color: var(--navy); }
+.application-submit .primary { background: var(--navy); min-height: 50px; }
+.application-submit .primary:hover { background: var(--ink); }
+.application-submit .error { padding: 12px; border-radius: 12px; background: #ffebee; }
+@media (max-width: 900px) {
+    .application-event { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+    .application-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .application-summary { grid-area: auto; position: static; }
+    .ilb-inner .application-page h1 { font-size: 1.75rem; }
+    .application-page .checkout-heading { gap: 18px; }
+    .application-form :is(input, textarea, button) { scroll-margin-block: 92px; }
+}
