@@ -1,4 +1,3 @@
-@php($hasShowcase = in_array('showcase', $blocks, true) && $showcases->isNotEmpty())
 <section @class(['landing-section', 'landing-social' => !$hasShowcase]) id="contoh-posting" aria-labelledby="home-instagram-title">
     <div class="wrap">
         <div class="publication-source">

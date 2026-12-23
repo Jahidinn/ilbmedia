@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAGUlEQVQokWOUs4pnIAUwkaR6VMOohiGlAQBi7wDXa+wMZwAAAABJRU5ErkJggg==', 'base64')
 
 async function capture(page, name, project) {
-    if (process.env.ILB_UI_SCREENSHOTS && ['desktop', 'ios-webkit-emulated'].includes(project)) {
+    if (process.env.ILB_UI_SCREENSHOTS && ['desktop', 'android-emulated', 'ios-webkit-emulated'].includes(project)) {
         await page.evaluate(() => document.fonts.ready.then(() => undefined))
         await page.screenshot({ path: `${process.env.ILB_UI_SCREENSHOTS}/${name}-${project}.png`, animations: 'disabled', fullPage: name === 'beranda' })
     }
@@ -11,7 +11,7 @@ async function capture(page, name, project) {
 
 test('landing, menu, pencarian panduan dan layout responsif', async ({ page, isMobile }, testInfo) => {
     await page.goto('/')
-    await expect(page.getByRole('heading', { name: 'Publikasikan eventmu di Instagram.' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Kamu bikin eventnya, kami bantu ramaikan.' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Mau ke mana hari ini?' })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Lihat publikasi terbaru' })).toBeVisible()
     const heroArt = page.locator('[data-home-hero-art]')
@@ -20,8 +20,8 @@ test('landing, menu, pencarian panduan dan layout responsif', async ({ page, isM
     await expect(page.getByRole('link', { name: 'Follow di Instagram' })).toBeVisible()
     if (isMobile) {
         const heroSize = await page.locator('.landing-hero h1').evaluate(heading => parseFloat(getComputedStyle(heading).fontSize))
-        expect(heroSize).toBeGreaterThanOrEqual(26)
-        expect(heroSize).toBeLessThanOrEqual(34)
+        expect(heroSize).toBeGreaterThanOrEqual(34)
+        expect(heroSize).toBeLessThanOrEqual(48)
         const tabs = page.locator('.site-mobile-tabs')
         await expect(tabs).toBeVisible()
         await expect(tabs.getByRole('link', { name: 'Paket' })).toBeVisible()
@@ -30,6 +30,14 @@ test('landing, menu, pencarian panduan dan layout responsif', async ({ page, isM
     }
     const homePlans = await page.locator('#paket .landing-plan').allInnerTexts()
     await capture(page, 'beranda', testInfo.project.name)
+    const filters = page.getByRole('group', { name: 'Jenis paket' })
+    await filters.getByRole('button', { name: 'Gratis' }).click()
+    await expect(page.locator('.plan-paid:visible')).toHaveCount(0)
+    await filters.getByRole('button', { name: 'Berbayar' }).click()
+    await expect(page.locator('.plan-free:visible')).toHaveCount(0)
+    await expect(page.locator('.plan-paid').first()).toBeVisible()
+    await filters.getByRole('button', { name: 'Semua' }).click()
+    await expect(page.locator('.landing-plan:visible')).toHaveCount(homePlans.length)
     const comparison = page.locator('#bandingkan')
     await expect(comparison.getByRole('table')).toBeVisible()
     await comparison.locator('summary').click()

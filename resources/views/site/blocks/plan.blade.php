@@ -9,7 +9,8 @@
     $title = $package->type === 'collaboration' && $package->name === 'Kolaborasi'
         ? 'Kolaborasi Evenverse' : $package->name;
 @endphp
-<article @class(['landing-plan', $isPaid ? 'plan-paid' : 'plan-free', 'landing-plan-featured' => $package->is_featured])>
+<article @if($filterable) x-show="filter === 'all' || filter === '{{ $isPaid ? 'paid' : 'free' }}'" @endif
+    @class(['landing-plan', $isPaid ? 'plan-paid' : 'plan-free', 'landing-plan-featured' => $package->is_featured])>
     <header class="landing-plan-header">
         <div class="landing-plan-title">
             <span class="landing-icon"><x-ilb-icon :name="$icon" :size="18"/></span>

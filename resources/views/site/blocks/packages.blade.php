@@ -1,4 +1,5 @@
-<section class="landing-section pricing-section" id="paket" aria-labelledby="package-title">
+<section class="landing-section pricing-section" id="paket" x-data="{ filter: location.hash === '#pengajuan' ? 'free' : 'all' }"
+    x-on:show-community.window="filter = 'free'" aria-labelledby="package-title">
     <div class="wrap">
         <header class="landing-heading pricing-heading launch-section-heading">
             <div>
@@ -22,7 +23,17 @@
             }
         @endphp
         @if($plans->isNotEmpty())
-            <div class="landing-pricing" @if($showCommunity) id="pengajuan" @endif>
+            @php($filterable = $plans->contains('type', 'paid') && $plans->contains(fn ($plan) => $plan->type !== 'paid'))
+            @if($filterable)
+                <div id="pengajuan">
+                    <div class="plan-filters" role="group" aria-label="Jenis paket" x-cloak>
+                        @foreach(['all' => 'Semua', 'free' => 'Gratis', 'paid' => 'Berbayar'] as $value => $label)
+                            <button type="button" @click="filter = '{{ $value }}'" :aria-pressed="filter === '{{ $value }}'">{{ $label }}</button>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+            <div class="landing-pricing" @if($showCommunity && !$filterable) id="pengajuan" @endif>
                 @foreach($plans as $package)
                     @include('site.blocks.plan')
                 @endforeach

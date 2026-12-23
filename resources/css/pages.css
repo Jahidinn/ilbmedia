@@ -45,20 +45,31 @@
 .ilb-inner .checkout-summary [data-empty-cart-link] { display: flex; margin-block: 14px 4px; }
 .ilb-inner .checkout-grid .summary h2 .icon { color: var(--ilb-accent); }
 .ilb-inner .help-masthead {
-    background: linear-gradient(115deg, #072e5a, #064580 65%, #1766a7);
+    background: radial-gradient(ellipse at 90% 120%, #345e84, transparent 65%), #133259;
     border: 0;
     border-radius: 20px;
-    gap: 18px;
-    padding: clamp(22px, 4vw, 44px);
+    justify-items: center;
+    text-align: center;
+    gap: 20px;
+    padding: clamp(28px, 5vw, 64px);
     margin-bottom: 24px;
 }
 .ilb-inner .help-masthead :is(h1, .form-feedback) { color: white; }
-.ilb-inner .help-masthead .search-box { max-width: 620px; }
+.ilb-inner .help-masthead .search-box { width: min(100%, 620px); min-width: 0; }
 .ilb-inner .help-masthead .button { background: #e4efff; color: var(--ilb-shell); }
 .ilb-inner .help-masthead .button:hover { background: white; }
 .ilb-inner .help-masthead :focus-visible { outline: 2px solid #ffdf9d; outline-offset: 2px; }
 .ilb-inner .help-grid { gap: 14px; }
-.ilb-inner .help-card { color: var(--ink); }
+.ilb-inner .site-page .help-card { color: var(--ink); padding: 22px; border-radius: 18px; }
+.ilb-inner .help-card strong { font-size: 1.0625rem; }
+.ilb-inner .help-card .eyebrow { color: var(--ilb-accent); font-weight: 600; }
+.ilb-inner .detail-layout :is(.contact-directory, .detail-summary) {
+    padding: clamp(20px, 3vw, 32px);
+    border-radius: 20px;
+    box-shadow: 0 12px 36px #0b203c0a;
+}
+.ilb-inner .detail-layout .detail-content { font-size: 1rem; }
+.ilb-inner .detail-layout .detail-content > .page-mark { width: 52px; height: 52px; border-radius: 16px; }
 .ilb-inner .help-card .icon { color: var(--ilb-accent); }
 .ilb-inner .help-card:hover { border-color: #aabfd6; background: white; }
 .ilb-inner .reading-content > .preline { line-height: 1.8; }

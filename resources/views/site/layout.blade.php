@@ -44,7 +44,7 @@
         <nav class="desktop-nav" aria-label="Navigasi utama">
             <a href="{{ route('home') }}" @if(request()->routeIs('home')) aria-current="page" @endif>Beranda</a>
             <a href="{{ route('packages') }}" @if($activePackages) aria-current="page" @endif>Paket</a>
-            @if(in_array('community', $visibleBlocks, true))<a href="{{ route('home') }}#pengajuan">Kolaborasi</a>@endif
+            @if(in_array('community', $visibleBlocks, true))<a href="{{ route('home') }}#pengajuan" @click="$dispatch('show-community')">Kolaborasi</a>@endif
             @if(in_array('steps',$visibleBlocks,true))<a href="{{ route('home') }}#cara-kerja">Cara kerja</a>@endif
             <a href="{{ route('help') }}" @if(request()->routeIs('help*')) aria-current="page" @endif>Panduan</a>
         </nav>

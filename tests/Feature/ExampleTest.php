@@ -14,7 +14,7 @@ class ExampleTest extends TestCase
     public function test_public_home_is_readable_without_any_active_catalog(): void
     {
         $this->seed();
-        $this->get('/')->assertOk()->assertSee('Publikasikan eventmu')->assertSee('Instagram')->assertSee('Paket berbayar belum tersedia');
+        $this->get('/')->assertOk()->assertSee('Kamu bikin eventnya,')->assertSee('Instagram')->assertSee('Paket berbayar belum tersedia');
         $this->get('/sitemap.xml')->assertOk()->assertDontSee('/orders/');
         $this->get('/up')->assertOk();
     }
@@ -63,8 +63,8 @@ class ExampleTest extends TestCase
             ],
         ] + $landing->value]);
         $this->get('/')->assertOk()->assertSeeTextInOrder([
-                '505K', 'Lihat publikasi terbaru', 'Follow di Instagram', 'Ajukan Free', 'Ajukan Kolaborasi',
-                'Dari pesan sampai tayang', 'Klien kami', 'Pertanyaan umum',
+                'Klien kami', '505K', 'Lihat publikasi terbaru', 'Follow di Instagram', 'Ajukan Free', 'Ajukan Kolaborasi',
+                'Dari pesan sampai tayang', 'Pertanyaan umum',
             ])
             ->assertDontSee('publication-features')
             ->assertSeeInOrder(['storage/clients/a.png', 'alt="Klien A"', 'storage/clients/b.webp', 'alt="Klien B"'], false);
@@ -115,7 +115,7 @@ class ExampleTest extends TestCase
         ] + $landing->value]);
         $this->get('/')
             ->assertOk()
-            ->assertSee('Publikasikan eventmu')
+            ->assertSee('Kamu bikin eventnya,')
             ->assertSee('Instagram')
             ->assertSee('Media partner untuk lomba')
             ->assertDontSee('Contoh detail pesanan')
@@ -130,7 +130,10 @@ class ExampleTest extends TestCase
             ->assertDontSee('showcase/festival.webp');
 
         $showcase->update(['published' => true]);
-        $this->get('/')->assertOk()->assertDontSee('Contoh detail pesanan')->assertSee('showcase/festival.webp');
+        $this->get('/')->assertOk()->assertDontSee('Contoh detail pesanan')
+            ->assertSee('href="#contoh-posting"', false)
+            ->assertSeeInOrder(['data-home-hero-art', 'showcase/festival.webp', 'id="contoh-posting"'], false)
+            ->assertDontSee('images/hero-panitia-kampus.jpg');
 
         $landing->update(['value' => ['hero_image' => 'brand/pilihan.webp'] + $landing->value]);
         $this->get('/')

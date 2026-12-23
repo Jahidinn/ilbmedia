@@ -18,15 +18,14 @@
         $blocks = array_values(array_unique(str_replace('community', 'packages', $blocks)));
     }
     if (!empty($landing['clients'])) {
-        $before = in_array('faq', $blocks, true) ? 'faq' : 'contact';
-        $position = array_search($before, $blocks, true);
-        array_splice($blocks, $position === false ? count($blocks) : $position, 0, ['clients']);
+        array_unshift($blocks, 'clients');
     }
     $paid = $packages->where('type', 'paid');
     $hasFree = $showCommunity && $packages->contains('type', 'free');
-    $defaultHeadline = 'Publikasikan eventmu di Instagram.';
+    $defaultHeadline = 'Kamu bikin eventnya, kami bantu ramaikan.';
     $headline = $landing['headline'] ?? null;
     $headline = !$headline || in_array($headline, [
+        'Publikasikan eventmu di Instagram.',
         'Bikin event kamu lebih terlihat.',
         'Promosikan eventmu di Instagram',
         'Kenalkan eventmu di Instagram.',
@@ -43,15 +42,21 @@
         'Pilih paket, kirim poster dan caption, lalu pantau jadwal serta hasil publikasi dari satu pesanan.',
     ], true)
         ? 'Media partner untuk lomba, beasiswa, dan acara kampus di @'.$instagramHandle.'.' : $description;
-    $hasHeroImage = filled($landing['hero_image'] ?? null);
-    $heroImage = $hasHeroImage ? asset('storage/'.$landing['hero_image']) : asset('images/hero-panitia-kampus.jpg');
-    $heroAlt = $landing['hero_alt'] ?? 'Publikasi event ILB Media';
+    $hasShowcase = in_array('showcase', $blocks, true) && $showcases->isNotEmpty();
+    $poster = $hasShowcase
+        ? $showcases->first(fn ($entry) => filled($entry->image)) : null;
+    $customHero = filled($landing['hero_image'] ?? null);
+    $hasHeroImage = $customHero || $poster;
+    $heroImage = $customHero ? asset('storage/'.$landing['hero_image'])
+        : ($poster ? asset('storage/'.$poster->image) : asset('images/hero-panitia-kampus.jpg'));
+    $heroAlt = $customHero ? ($landing['hero_alt'] ?? 'Publikasi event ILB Media')
+        : ($poster ? 'Poster '.$poster->title : 'Contoh publikasi acara kampus');
     $instagramUrl = 'https://www.instagram.com/'.rawurlencode($instagramHandle).'/';
     $cta = $landing['cta'] ?? null;
     $cta = !$cta || $cta === 'Pilih paket' ? 'Lihat paket & harga' : $cta;
 @endphp
 @section('head')
-<script type="application/ld+json">{!! json_encode(['@context'=>'https://schema.org','@type'=>'WebSite','name'=>'ILB Media Partner','url'=>route('home')], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
+<script type="application/ld+json">{!! json_encode(['@'.'context'=>'https://schema.org','@type'=>'WebSite','name'=>'ILB Media Partner','url'=>route('home')], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
 @endsection
 @section('main')
 <div class="landing">
@@ -61,7 +66,10 @@
                 <span class="hero-channel"><x-ilb-icon name="instagram" :size="15"/> Media partner Instagram</span>
                 <h1 id="landing-title">
                     @if($headline === $defaultHeadline)
-                        Publikasikan eventmu <span>di Instagram.</span>
+                        <span class="hero-opening">Kamu bikin eventnya,</span>
+                        <span class="hero-promise">kami bantu <em>ramaikan.<svg aria-hidden="true" viewBox="0 0 240 14" preserveAspectRatio="none">
+                            <path fill="currentColor" d="M1 10Q103 -7 235 6Q242 8 236 10Q110 4 6 14Q0 14 1 10Z"/>
+                        </svg></em></span>
                     @else
                         {{ $headline }}
                     @endif
@@ -71,9 +79,11 @@
                     <a class="button primary" href="{{ in_array('packages', $blocks, true) ? '#paket' : route('packages') }}">
                         {{ $cta }} <x-ilb-icon name="arrow-right" :size="16"/>
                     </a>
-                    <a class="button outline" href="{{ $instagramUrl }}" rel="noopener noreferrer" target="_blank">
-                        <x-ilb-icon name="instagram" :size="16"/> Buka Instagram
-                    </a>
+                    @if($hasShowcase)
+                        <a class="button outline" href="#contoh-posting">Lihat publikasi</a>
+                    @else
+                        <a class="button outline" href="{{ $instagramUrl }}" target="_blank" rel="noopener noreferrer">Buka Instagram</a>
+                    @endif
                 </div>
             </div>
             <figure class="hero-profile" data-home-hero-art>
@@ -85,7 +95,13 @@
                 <div @class(['landing-art', 'landing-art-custom' => $hasHeroImage])>
                     <img src="{{ $heroImage }}" fetchpriority="high"
                         @if(!$hasHeroImage) width="1080" height="608" @endif
-                        alt="{{ $hasHeroImage ? $heroAlt : 'Ilustrasi foto panitia kampus mendiskusikan materi publikasi' }}">
+                        alt="{{ $heroAlt }}">
+                    @unless($hasHeroImage)
+                        <div class="sample-poster" aria-hidden="true">
+                            <small>Contoh publikasi</small>
+                            <strong>Festival<br>Kampus<span>.</span></strong>
+                        </div>
+                    @endunless
                 </div>
                 <div class="hero-profile-topics">
                     <span><x-ilb-icon name="clipboard-list" :size="17"/> Lomba</span>
