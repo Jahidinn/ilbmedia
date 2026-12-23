@@ -21,10 +21,10 @@
 .order-page .order-heading h1 { letter-spacing: -.045em; }
 .order-page .order-heading p { font-size: .875rem; margin: 0; }
 .order-page .order-heading bdi { color: var(--navy); font-weight: 600; user-select: all; }
-.order-page .item-status { border-radius: 20px; padding: 5px 11px; font-size: .75rem; line-height: 1.45; }
+:is(.order-page, .account-page) .item-status { border-radius: 20px; padding: 5px 11px; font-size: .75rem; line-height: 1.45; }
 .order-page .order-heading .item-status { margin-top: 6px; }
-.order-page [data-status^=pending], .order-page [data-status=under_review] { background: #fff1d5; color: #804609; }
-.order-page :is([data-status=cancelled], [data-status=rejected], [data-status=revision_required], [data-status=expired]) {
+:is(.order-page, .account-page) [data-status^=pending], :is(.order-page, .account-page) [data-status=under_review] { background: #fff1d5; color: #804609; }
+:is(.order-page, .account-page) :is([data-status=cancelled], [data-status=rejected], [data-status=revision_required], [data-status=expired]) {
     background: #ffebee;
     color: #982039;
 }
@@ -121,17 +121,17 @@
 .order-item-heading strong { font: 750 1.125rem/1.35 'Manrope Variable', sans-serif; letter-spacing: -.025em; }
 .order-item-heading small { grid-column: 1; font-weight: 500; color: var(--muted); }
 .order-item-heading .item-status { grid-area: 1 / 2 / 3 / 3; align-self: center; }
-.order-page .publication-track {
+:is(.order-page, .account-page) .publication-track {
     max-width: none;
     background: var(--ilb-field);
     padding: 18px 10px;
     border: 1px solid var(--line);
     border-radius: 14px;
 }
-.order-page .publication-track li { justify-items: center; text-align: center; padding: 0; font-weight: 600; }
-.order-page .publication-track li:not(:last-child)::before { inset-inline: calc(50% + 10px) calc(-50% + 10px); }
-.order-page .publication-track .track-mark { background-color: white; }
-.order-page .publication-track :is(.is-complete, [aria-current]) .track-mark { background: var(--navy); }
+:is(.order-page, .account-page) .publication-track li { justify-items: center; text-align: center; padding: 0; font-weight: 600; }
+:is(.order-page, .account-page) .publication-track li:not(:last-child)::before { inset-inline: calc(50% + 10px) calc(-50% + 10px); }
+:is(.order-page, .account-page) .publication-track .track-mark { background-color: white; }
+:is(.order-page, .account-page) .publication-track :is(.is-complete, [aria-current]) .track-mark { background: var(--navy); }
 .order-page .item-body > h3 { font-size: 1.125rem; margin-bottom: 14px; letter-spacing: -.025em; }
 .order-page .item-body > h3:not(:first-of-type) { margin-top: 28px; }
 .order-page .posting-method { gap: 10px; min-width: 0; }
@@ -194,8 +194,8 @@
     .order-page .portal-side .order-pay { order: 2; }
     .order-page .order-item-heading { grid-template-columns: minmax(0, 1fr); }
     .order-page .order-item-heading .item-status { grid-area: auto; margin-top: 4px; }
-    .order-page .publication-track { padding: 14px 4px; }
-    .order-page .publication-track li { font-size: .72rem; }
+    :is(.order-page, .account-page) .publication-track { padding: 14px 4px; }
+    :is(.order-page, .account-page) .publication-track li { font-size: .72rem; }
     .order-page [data-submit-material] .primary { width: 100%; }
     .order-page :is(input, button, textarea, select, summary) { scroll-margin-block: 92px; }
 }

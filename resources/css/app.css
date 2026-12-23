@@ -9,6 +9,7 @@
 @import "./ordering.css";
 @import "./checkout.css";
 @import "./portal.css";
+@import "./customer.css";
 @source "../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php";
 @source "../views/**/*.blade.php";
 
@@ -539,30 +540,6 @@ input::placeholder, textarea::placeholder { color: #657991; }
 .contact-directory .actions { display: grid; grid-template-columns: minmax(0, 1fr); }
 .contact-directory .actions a { justify-content: space-between; }
 
-.access-layout {
-    max-width: 500px;
-    display: grid;
-    gap: 14px;
-    margin-inline: auto;
-}
-.access-heading { text-align: center; }
-.access-heading .page-mark { margin-bottom: 9px; }
-.access-heading p { max-width: 37ch; margin: 0 auto; }
-.access-layout > .panel.form { margin: 0; }
-.access-layout > .text-link { justify-self: center; text-align: center; }
-.access-layout form > .button { justify-self: stretch; }
-.account-layout { max-width: 872px; }
-.account-heading {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 4px 14px;
-    align-items: center;
-    margin-bottom: 16px;
-}
-.account-heading h1, .account-heading p { margin: 0; }
-.account-heading p { grid-row: 2; overflow-wrap: anywhere; }
-.account-heading form { grid-column: 2; grid-row: 1 / 3; }
-
 .help-masthead {
     display: grid;
     gap: 10px;
@@ -608,7 +585,7 @@ input::placeholder, textarea::placeholder { color: #657991; }
 
     .identity-grid { grid-template-columns: minmax(0, 1fr); }
 }
-.access-confirmation .form { margin: 16px 0 0; }
+
 
 .portal-side .portal-history { padding-block: 0; box-shadow: none; }
 .portal-side .portal-help { order: 4; }

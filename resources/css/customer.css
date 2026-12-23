@@ -1,0 +1,115 @@
+/* Access by transaction ID or customer email */
+.customer-page .primary { background: var(--navy); }
+.customer-page .primary:hover { background: var(--ink); }
+.customer-page .form > .primary { justify-self: stretch; min-height: 50px; }
+.customer-page .text-link { justify-content: center; text-align: center; font-size: .875rem; }
+.customer-page .panel, .access-card {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    box-shadow: 0 8px 26px #13274508;
+}
+.access-layout, .account-layout { max-width: 1024px; }
+.access-card {
+    display: grid;
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+    overflow: hidden;
+    box-shadow: 0 16px 42px #1327450d;
+}
+.access-heading, .access-body { padding: clamp(26px, 4vw, 48px); }
+.access-heading {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background: linear-gradient(135deg, var(--ilb-shell), #2c5277);
+    display: grid;
+    justify-items: start;
+    align-content: center;
+}
+.access-heading::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    width: 74%;
+    aspect-ratio: 1;
+    bottom: -44%;
+    right: -28%;
+    border-radius: 50%;
+    border: 1px solid #ffffff29;
+    box-shadow: 0 0 0 34px #ffffff08, 0 0 0 70px #ffffff08;
+}
+.ilb-inner .access-heading .page-mark {
+    background: #ffffff1f;
+    border: 1px solid #ffffff33;
+    color: white;
+    width: 52px;
+    height: 52px;
+    border-radius: 16px;
+    margin-bottom: 24px;
+}
+.ilb-inner .access-heading h1 { color: white; letter-spacing: -.045em; text-wrap: balance; }
+.access-heading p { color: #e0eaf6; margin: 0; line-height: 1.7; max-width: 36ch; }
+.ilb-inner .customer-page .access-body h2 { font-size: 1.375rem; letter-spacing: -.035em; margin-bottom: 6px; }
+.access-body > p { font-size: .875rem; }
+.access-body .form { margin: 22px 0 8px; }
+.access-body label { font-size: .875rem; }
+.access-body input:not([type=checkbox]) { min-height: 48px; margin-top: 6px; font-weight: 450; }
+.access-note { display: flex; align-items: start; gap: 10px; font-size: .8125rem; color: var(--muted); }
+.access-note .icon { margin-top: 2px; color: var(--navy); flex: none; }
+.access-body .form-feedback:not(:empty) { border-radius: 12px; padding: 12px; background: var(--ilb-mint); }
+.access-body .form-feedback.error { background: #ffebee; }
+.access-body > .text-link { display: flex; }
+.customer-page .panel.access-confirmation {
+    margin-inline: auto;
+    max-width: 500px;
+    text-align: center;
+    padding: clamp(24px, 4vw, 44px);
+}
+.access-confirmation .page-mark { width: 54px; height: 54px; margin-bottom: 18px; }
+.ilb-inner .access-confirmation h1 { font-size: clamp(1.625rem, 3vw, 2rem); }
+.access-confirmation .form { margin: 22px 0 8px; }
+
+/* Signed-in order history */
+.account-heading, .account-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px;
+}
+.account-heading { padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+.account-heading h1 { margin: 0 0 6px; }
+.account-heading p { margin: 0; display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.account-heading .icon { flex: none; }
+.account-heading > div { min-width: 0; }
+.account-toolbar { margin-block: 24px 16px; }
+.account-toolbar h2 { display: flex; gap: 10px; align-items: center; margin: 0; }
+.account-toolbar h2 span { padding: 4px 9px; border-radius: 20px; font-size: .8125rem; background: #e5eef7; color: var(--navy); }
+.account-orders { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 20px; }
+.account-order { display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: center; }
+.account-reference { overflow-wrap: anywhere; }
+.account-reference h3 { margin-bottom: 3px; letter-spacing: 0; }
+.account-reference time { font-size: .8125rem; color: var(--muted); }
+.account-order .publication-track { grid-column: 1 / -1; margin: 0; }
+.account-order .button { background: white; color: var(--navy); }
+.account-order .button:hover { background: var(--soft); }
+.account-empty { text-align: center; }
+.account-empty p { margin: 12px 0; }
+
+@media (max-width: 760px) {
+    .access-layout { max-width: 560px; }
+    .customer-page { padding-block: 22px 36px; }
+    .access-card { grid-template-columns: minmax(0, 1fr); }
+    .access-heading, .access-body { padding: 22px; }
+    .ilb-inner .access-heading .page-mark { width: 40px; height: 40px; margin-bottom: 12px; }
+    .ilb-inner .customer-page h1 { font-size: 1.75rem; }
+    .access-heading p { max-width: none; }
+    .ilb-inner .customer-page .access-body h2 { font-size: 1.125rem; }
+    .access-body .form { margin-top: 16px; gap: 14px; }
+    .account-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+    .account-heading form { align-self: start; }
+    .account-order { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .account-order .button { order: 1; }
+    .account-order .publication-track { margin-block: 4px; }
+    .customer-page :is(input, button, a) { scroll-margin-block: 92px; }
+}

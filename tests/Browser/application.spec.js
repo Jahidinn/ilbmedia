@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import { expect, test } from '@playwright/test'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAGUlEQVQokWOUs4pnIAUwkaR6VMOohiGlAQBi7wDXa+wMZwAAAABJRU5ErkJggg==', 'base64')
@@ -121,6 +123,39 @@ test('landing, menu, pencarian panduan dan layout responsif', async ({ page, isM
     } else {
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width)
     }
+})
+
+test('cek status dan akses akun pelanggan lewat tautan sekali pakai', async ({ page }, testInfo) => {
+    const project = testInfo.project.name
+    const links = JSON.parse(await readFile(join(dirname(process.env.DB_DATABASE), 'access-links.json'), 'utf8'))[project]
+    await page.goto('/track')
+    await capture(page, 'cek-status', project)
+    await page.getByLabel('ID transaksi').fill('ILB-TEST')
+    await page.getByLabel('Email', { exact: true }).fill('uji@example.test')
+    await page.getByRole('button', { name: 'Kirim tautan akses' }).click()
+    await expect(page.locator('main .form-feedback')).toContainText('Jika ID transaksi dan email sesuai')
+    await page.getByRole('link', { name: 'Lihat semua pesanan dengan email' }).click()
+    await capture(page, 'masuk-pelanggan', project)
+    await page.getByLabel('Email', { exact: true }).fill('uji@example.test')
+    await page.getByRole('button', { name: 'Kirim tautan masuk' }).click()
+    await expect(page.locator('main .notice')).toContainText('Jika ada pesanan')
+    await page.goto(links.order)
+    await page.getByRole('button', { name: 'Buka pesanan' }).click()
+    await expect(page.locator('main h1')).toHaveText('Detail pesanan')
+    await page.goto(links.customer)
+    await capture(page, 'konfirmasi-akun', project)
+    await page.getByRole('button', { name: 'Masuk', exact: true }).click()
+    await expect(page.locator('.account-order')).toHaveCount(2)
+    await expect(page.locator('.account-order .item-status').first()).toHaveText('Terjadwal')
+    await expect(page.locator('.account-order [aria-current=step]').first()).toHaveText('Jadwal')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width)
+    await capture(page, 'akun-pelanggan', project)
+    await page.getByRole('link', { name: /Buka pesanan ILB-/ }).first().click()
+    await expect(page.locator('main h1')).toHaveText('Detail pesanan')
+    await page.goto('/akun')
+    await page.getByRole('button', { name: 'Keluar', exact: true }).click()
+    await expect(page.locator('main .notice')).toContainText('sudah keluar')
+    await expect(page.locator('.account-order')).toHaveCount(0)
 })
 
 test('keranjang AJAX, checkout, upload, autosave, slot dan PDF', async ({ page, isMobile }, testInfo) => {

@@ -66,3 +66,15 @@ PaymentAttempt::create([
 \App\Models\Setting::updateOrCreate(['key' => 'payment'], ['value' => [
     'methods' => ['BCA_VA' => ['fixed' => 2500, 'payer' => 'participant'], 'BRI_VA' => ['enabled' => false]],
 ]]);
+
+// Capture single-use links only in the isolated browser fixture, without sending mail.
+\Illuminate\Support\Facades\Queue::fake();
+$links = [];
+foreach (['desktop', 'android-emulated', 'ios-webkit-emulated'] as $project) {
+    foreach (['customer', 'order'] as $purpose) {
+        app(\App\Services\OrderAccess::class)->issue($order, $purpose);
+        $url = \Illuminate\Support\Facades\Queue::pushed(\App\Jobs\DeliverNotice::class)->last()->url;
+        $links[$project][$purpose] = parse_url($url, PHP_URL_PATH);
+    }
+}
+file_put_contents(dirname(config('database.connections.sqlite.database')).'/access-links.json', json_encode($links, JSON_THROW_ON_ERROR));

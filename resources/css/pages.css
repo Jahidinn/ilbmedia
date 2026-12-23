@@ -17,15 +17,6 @@
 .ilb-inner .site-page h2 { font-size: 1.125rem; font-weight: 700; }
 .ilb-inner .site-page h3 { font-size: 1rem; font-weight: 650; }
 .ilb-inner .site-page .page-mark { color: var(--ilb-accent); background: #e6f0fc; }
-.ilb-inner .site-page .access-heading .page-mark {
-    width: 48px;
-    height: 48px;
-    background: var(--ilb-shell);
-    color: white;
-    border-radius: 14px;
-}
-.ilb-inner .access-layout { gap: 20px; }
-.ilb-inner .access-layout .panel.form { padding: clamp(18px, 3vw, 28px); }
 .ilb-inner .form :is(input, select, textarea):not([type=checkbox], [type=radio], [type=file]):enabled {
     background-color: #fff;
 }
