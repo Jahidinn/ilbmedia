@@ -8,6 +8,37 @@ Untuk pengembangan, jalankan setup di checkout tanpa `.env` atau salin `.env.doc
 
 Migrasi dan pengarsipan memakai container sekali jalan dengan entrypoint eksplisit agar Horizon dan scheduler tidak ikut berjalan. Deploy menghentikan aplikasi sebelum backup. Jika migrasi gagal, pertahankan mode pemeliharaan dan periksa skema sebelum melanjutkan atau memulihkan backup.
 
+## ILB Media V2 melalui Cloudflare Tunnel
+
+Untuk instalasi yang sudah berjalan, pertahankan file `.env`, kunci dan kredensial.
+Sesuaikan nilai berikut dengan server aplikasi. Gunakan IP LAN yang dapat dijangkau
+dari host tunnel dan batasi akses port ke host tunnel di firewall.
+
+```dotenv
+APP_ENV=production
+APP_DOMAIN=v2.ilbmedia.web.id
+APP_URL=https://v2.ilbmedia.web.id
+COMPOSE_PROJECT_NAME=ilbmedia-v2
+APP_IMAGE_TAG=v2-local
+APP_BIND_IP=192.168.0.20
+APP_PORT=8082
+```
+
+Jika `APP_BIND_IP` diisi, semua skrip produksi memakai `compose.tunnel.yaml`.
+Ingress cloudflared mengarah ke `http://192.168.0.20:8082`. Untuk tunnel di host
+aplikasi, gunakan `127.0.0.1` pada kedua sisi. Instalasi Caddy lama dengan nama
+proyek selain `ilbmedia-v2` tetap memakai `compose.prod.yaml` saat `APP_BIND_IP` kosong.
+
+```sh
+docker compose -f compose.yaml -f compose.tunnel.yaml config --services
+docker compose -f compose.yaml -f compose.tunnel.yaml ps
+bash scripts/healthcheck.sh
+```
+
+Setelah sinkronisasi awal, perbarui dengan `git pull --ff-only` lalu
+`bash scripts/update.sh`. V2 berhenti sementara selama backup dan migrasi.
+Pertahankan nama proyek agar volume MySQL, Redis dan media tetap sama.
+
 ## Menjalankan npm di container aplikasi
 
 Setelah perubahan Dockerfile, bangun ulang image dan buat ulang container aplikasi. Jalankan dari direktori proyek.

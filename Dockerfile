@@ -23,7 +23,7 @@ FROM php-base AS vendor
 
 # Perubahan kode aplikasi tidak membatalkan cache instalasi paket.
 COPY --chown=www-data:www-data composer.json composer.lock ./
-RUN composer install \
+RUN COMPOSER_MAX_PARALLEL_HTTP=4 composer install \
         --no-dev \
         --no-interaction \
         --prefer-dist \
@@ -40,7 +40,7 @@ FROM node:24-bookworm-slim AS node
 # ---------------------------------------------------------------------------
 FROM php-base AS app
 
-# Caddy menangani HTTPS. Skrip deployment mengatur migrasi.
+# Proxy eksternal atau Caddy menangani HTTPS. Skrip deployment mengatur migrasi.
 ENV SSL_MODE=off \
     NGINX_CLIENT_MAX_BODY_SIZE=48M \
     PHP_OPCACHE_ENABLE=1 \

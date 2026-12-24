@@ -1,0 +1,4 @@
+services:
+  app:
+    ports:
+      - "${APP_BIND_IP:?Isi APP_BIND_IP di .env}:${APP_PORT:-8082}:8080"
