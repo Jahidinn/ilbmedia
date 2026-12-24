@@ -22,6 +22,7 @@ COMPOSE_PROJECT_NAME=ilbmedia-v2
 APP_IMAGE_TAG=v2-local
 APP_BIND_IP=192.168.0.20
 APP_PORT=8082
+MYSQL_HOST_PORT=3307
 ```
 
 Jika `APP_BIND_IP` diisi, semua skrip produksi memakai `compose.tunnel.yaml`.
@@ -38,6 +39,22 @@ bash scripts/healthcheck.sh
 Setelah sinkronisasi awal, perbarui dengan `git pull --ff-only` lalu
 `bash scripts/update.sh`. V2 berhenti sementara selama backup dan migrasi.
 Pertahankan nama proyek agar volume MySQL, Redis dan media tetap sama.
+
+## DBeaver melalui SSH ke LXC aplikasi
+
+Overlay tunnel memetakan MySQL ke `127.0.0.1:${MYSQL_HOST_PORT:-3307}` pada host
+aplikasi. Pertahankan `DB_PORT=3306` untuk koneksi Laravel di jaringan Docker.
+Setelah mengubah port host di `.env`, jalankan perintah berikut saat restart
+singkat MySQL dapat diterima.
+
+```sh
+docker compose -f compose.yaml -f compose.tunnel.yaml up -d --no-deps --wait mysql
+docker compose -f compose.yaml -f compose.tunnel.yaml port mysql 3306
+```
+
+Di DBeaver, pilih MySQL dengan host `127.0.0.1`, port sesuai `MYSQL_HOST_PORT`,
+serta database dan kredensial dari `.env`. Aktifkan SSH Tunnel ke
+`app@192.168.0.20` pada port 22. Cloudflared tidak perlu diubah.
 
 ## Menjalankan npm di container aplikasi
 
