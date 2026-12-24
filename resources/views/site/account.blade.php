@@ -8,7 +8,7 @@
         <div class="wrap account-layout">
             <header class="account-heading">
                 <div>
-                    <h1>Publikasi saya</h1>
+                    <h1>Publikasi <x-title-accent>saya</x-title-accent></h1>
                     <p><x-ilb-icon name="mail" :size="16"/> <bdi>{{ $customer->email }}</bdi></p>
                 </div>
                 <form method="post" action="{{ route('customer.logout') }}">

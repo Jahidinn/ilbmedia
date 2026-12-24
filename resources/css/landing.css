@@ -83,14 +83,16 @@
 }
 .hero-opening, .hero-promise { display: block; }
 .hero-opening { font-weight: 700; }
-.hero-promise em {
+.title-accent {
     display: inline-block;
     position: relative;
     font: italic 700 1em/1 Georgia, 'Times New Roman', serif;
     letter-spacing: -.055em;
     color: #305c84;
 }
-.hero-promise svg {
+h1:has(.title-accent):not(#landing-title) { padding-bottom: .22em; }
+.access-heading .title-accent { color: #c9e6ff; }
+.title-accent svg {
     position: absolute;
     inset: 100% auto auto 0;
     width: 99%;

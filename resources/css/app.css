@@ -439,7 +439,10 @@ progress { display: block; width: 100%; accent-color: var(--ilb-action); }
     .site-mobile-tabs { position: fixed; z-index: 30; bottom: calc(10px + env(safe-area-inset-bottom)); left: 50%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(540px, calc(100% - 24px)); min-height: 66px; margin-inline: auto; padding: 7px 5px; transform: translateX(-50%); border: 1px solid rgb(255 255 255 / .2); border-radius: 14px; background: rgb(28 51 84 / .97); backdrop-filter: blur(14px); box-shadow: var(--ilb-glass-shadow); }
     .site-mobile-tabs a { display: flex; position: relative; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; border-radius: 9px; color: rgb(226 232 240 / .78); font-size: .6875rem; font-weight: 500; }
     .site-mobile-tabs a[aria-current] { color: var(--brand-sky); background: #35527a; font-weight: 600; }
-    .site-mobile-tabs a:hover { background: #29496d; color: white; }
+    .site-mobile-tabs a { -webkit-tap-highlight-color: transparent; }
+    @media (hover: hover) and (pointer: fine) {
+        .site-mobile-tabs a:hover { background: #29496d; color: white; }
+    }
     .site-tab-cart-icon { position: relative; display: inline-flex; }
     .site-tab-cart-icon .site-cart-badge { top: -7px; right: -9px; }
     body { font-size: .875rem; }

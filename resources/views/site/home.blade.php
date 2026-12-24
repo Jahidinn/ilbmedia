@@ -68,9 +68,7 @@
                 <h1 id="landing-title">
                     @if($headline === $defaultHeadline)
                         <span class="hero-opening">Kamu bikin eventnya,</span>
-                        <span class="hero-promise">kami bantu <em>ramaikan.<svg aria-hidden="true" viewBox="0 0 240 14" preserveAspectRatio="none">
-                            <path fill="currentColor" d="M1 10Q103 -7 235 6Q242 8 236 10Q110 4 6 14Q0 14 1 10Z"/>
-                        </svg></em></span>
+                        <span class="hero-promise">kami bantu <x-title-accent>ramaikan.</x-title-accent></span>
                     @else
                         {{ $headline }}
                     @endif

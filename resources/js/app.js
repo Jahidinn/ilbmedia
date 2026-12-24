@@ -566,7 +566,7 @@ function updateSubmittedItem(item, html) {
 }
 
 let navigating = false
-async function openPage(url) {
+async function openPage(url, { focusHeading = true } = {}) {
     if (navigating) return
     navigating = true
     const main = document.querySelector('#main')
@@ -595,8 +595,11 @@ async function openPage(url) {
         revealOnScroll(main)
         bindInteractiveForms(main)
         bindPortal(main.querySelector('[data-order-portal]'))
-        main.querySelector('h1')?.setAttribute('tabindex', '-1')
-        main.querySelector('h1')?.focus({ preventScroll: true })
+        if (focusHeading) {
+            const heading = main.querySelector('h1')
+            heading?.setAttribute('tabindex', '-1')
+            heading?.focus({ preventScroll: true })
+        }
         window.scrollTo({ top: 0, behavior: 'instant' })
         animateIn(main.firstElementChild)
     } catch {
@@ -617,7 +620,10 @@ document.addEventListener('click', async event => {
         || link.target || link.origin !== location.origin || !/^\/(cart|checkout|packages(?:\/[^/]+(?:\/apply)?)?)$/.test(link.pathname)) return
     event.preventDefault()
     if (adding || navigating || document.querySelector('form[aria-busy=true]')) return
-    if (link.pathname !== location.pathname) await openPage(link.href)
+    if (link.pathname !== location.pathname) {
+        const tappedTab = event.detail > 0 && link.closest('.site-mobile-tabs')
+        await openPage(link.href, { focusHeading: !tappedTab })
+    }
 })
 
 function bindModes(group) {

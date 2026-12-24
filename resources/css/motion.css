@@ -6,7 +6,7 @@
     .site-app-shell .header .wordmark,
     .fi-body-has-topbar .fi-sidebar-header .fi-logo { view-transition-name: ilb-brand; }
 
-    .site-app-shell :is(.desktop-nav, .site-mobile-tabs) a[aria-current="page"] { view-transition-name: ilb-current-tab; }
+    .site-app-shell .desktop-nav a[aria-current="page"] { view-transition-name: ilb-current-tab; }
     .fi-sidebar.fi-sidebar-open .fi-sidebar-item.fi-active > .fi-sidebar-item-btn > .fi-sidebar-item-icon {
         view-transition-name: ilb-admin-current;
     }

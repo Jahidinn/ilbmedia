@@ -4,7 +4,7 @@
         <header class="landing-heading pricing-heading launch-section-heading">
             <div>
                 @if(request()->routeIs('packages'))
-                    <h1 id="package-title">Paket Media Partner</h1>
+                    <h1 id="package-title">Paket Media <x-title-accent>Partner</x-title-accent></h1>
                 @else
                     <h2 id="package-title">Paket Media Partner</h2>
                 @endif

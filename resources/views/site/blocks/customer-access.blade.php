@@ -3,7 +3,7 @@
         <div class="access-card">
             <header class="access-heading">
                 <span class="page-mark"><x-ilb-icon :name="$single ? 'clipboard-list' : 'layers'" :size="24"/></span>
-                <h1>{{ $single ? 'Cek status publikasi' : 'Publikasi saya' }}</h1>
+                <h1>{{ $single ? 'Cek status' : 'Publikasi' }} <x-title-accent>{{ $single ? 'publikasi' : 'saya' }}</x-title-accent></h1>
                 <p>{{ $single
                     ? 'Pantau pembayaran, jadwal tayang, dan hasil publikasi untuk satu pesanan.'
                     : 'Lihat semua pesanan yang terhubung ke emailmu dan lanjutkan pengelolaan materi publikasi.' }}</p>
