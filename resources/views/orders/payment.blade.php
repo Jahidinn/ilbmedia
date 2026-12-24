@@ -59,7 +59,7 @@
                         <a class="text-link" download="ilb-media-qris.png" href="{{ route('orders.qr',$order) }}">Simpan gambar QRIS</a>
                     @endif
                     @if($instructions->isEmpty())
-                        <p>Instruksi pembayaran belum tersedia. <a class="text-link" href="{{ route('contact') }}">Hubungi admin</a></p>
+                        <p>Instruksi pembayaran belum tersedia. <a class="text-link" href="{{ \App\Services\Labels::adminContactUrl() }}" target="_blank" rel="noopener noreferrer">Hubungi admin</a></p>
                     @endif
                 </div>
             @elseif($attempt?->provider === 'midtrans' && in_array($attempt->status, ['unknown', 'creating'], true))
@@ -70,10 +70,10 @@
                     <button class="button outline">Periksa pembayaran</button>
                 </form>
             @elseif(in_array($attempt?->status,['unknown','creating','failed_payment','late_paid_review'],true))
-                <p>Admin perlu memeriksa transaksi ini. <a class="text-link" href="{{ route('contact') }}">Hubungi admin</a> jika instruksi belum tersedia.</p>
+                <p>Admin perlu memeriksa transaksi ini. <a class="text-link" href="{{ \App\Services\Labels::adminContactUrl() }}" target="_blank" rel="noopener noreferrer">Hubungi admin</a> jika instruksi belum tersedia.</p>
             @elseif($channels && $order->payment_status !== 'late_paid_review')
                 @include('orders.payment-options')
-            @else<p>Metode pembayaran belum tersedia. <a class="text-link" href="{{ route('contact') }}">Hubungi admin</a>.</p>@endif
+            @else<p>Metode pembayaran belum tersedia. <a class="text-link" href="{{ \App\Services\Labels::adminContactUrl() }}" target="_blank" rel="noopener noreferrer">Hubungi admin</a>.</p>@endif
         @endif
     </div>
 @endif

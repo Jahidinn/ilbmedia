@@ -32,6 +32,7 @@
         'Publikasikan lomba, beasiswa, dan event di Instagram',
     ], true)
         ? $defaultHeadline : $headline;
+    $profileLogo = \App\Services\Settings::get('brand')['logo'] ?? null;
     $instagramHandle = ltrim($contact['instagram'] ?? 'info.lomba.beasiswa', '@') ?: 'info.lomba.beasiswa';
     $description = $landing['description'] ?? null;
     $description = !$description || in_array($description, [
@@ -88,9 +89,15 @@
             </div>
             <figure class="hero-profile" data-home-hero-art>
                 <figcaption class="hero-profile-heading">
-                    <span class="hero-profile-avatar"><x-ilb-icon name="instagram" :size="23"/></span>
-                    <span><strong>ILB Media</strong><small>{{ '@'.$instagramHandle }}</small></span>
-                    <a class="icon-button" href="{{ $instagramUrl }}" target="_blank" rel="noopener noreferrer" aria-label="Buka profil Instagram ILB Media"><x-ilb-icon name="arrow-up-right" :size="18"/></a>
+                    <span class="hero-profile-avatar" aria-hidden="true">
+                        @if($profileLogo)
+                            <img src="{{ asset('storage/'.$profileLogo) }}" alt="">
+                        @else
+                            <span>ilb.</span>
+                        @endif
+                    </span>
+                    <span><strong>{{ $instagramHandle }}</strong><small>ILB Media</small></span>
+                    <a class="hero-follow" href="{{ $instagramUrl }}" target="_blank" rel="noopener noreferrer" aria-label="Buka profil Instagram ILB Media">Ikuti</a>
                 </figcaption>
                 <div @class(['landing-art', 'landing-art-custom' => $hasHeroImage])>
                     <img src="{{ $heroImage }}" fetchpriority="high"
@@ -103,11 +110,18 @@
                         </div>
                     @endunless
                 </div>
-                <div class="hero-profile-topics">
-                    <span><x-ilb-icon name="clipboard-list" :size="17"/> Lomba</span>
-                    <span><x-ilb-icon name="newspaper" :size="17"/> Beasiswa</span>
-                    <span><x-ilb-icon name="calendar-days" :size="17"/> Event</span>
-                </div>
+                <a class="hero-post" href="{{ $instagramUrl }}" target="_blank" rel="noopener noreferrer" aria-label="Lihat publikasi {{ '@'.$instagramHandle }} di Instagram">
+                    <span class="hero-post-icons" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M12 21 3 12C-2 5 6-1 12 6 18-1 26 5 21 12Z"/></svg>
+                        <strong>10K</strong>
+                        <svg viewBox="0 0 24 24"><path d="M21 21l-5-1.3A9.5 9.5 0 1 1 20 16Z"/></svg>
+                        <strong>24</strong>
+                        <svg viewBox="0 0 24 24"><path d="M2 4h20L14 22l-4-11Z M10 11 22 4"/></svg>
+                        <svg viewBox="0 0 24 24"><path d="M5 3h14v18l-7-5-7 5Z"/></svg>
+                    </span>
+                    <strong>{{ $instagramHandle }}</strong> {{ $hasHeroImage ? $heroAlt : 'Festival Kampus' }}
+                    <span class="hero-comment"><strong>anak.kampus</strong> Yuk, daftar bareng! 🙌</span>
+                </a>
             </figure>
             <ul class="hero-facts" aria-label="Keunggulan layanan">
                 <li><x-ilb-icon name="gift"/>{{ $hasFree ? 'Mulai dari gratis' : 'Pilihan paket fleksibel' }}</li>

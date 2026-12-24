@@ -78,9 +78,10 @@ class ExampleTest extends TestCase
         foreach (['/', '/packages'] as $path) {
             $this->get($path)->assertOk()->assertSeeInOrder([
                 'class="landing-pricing"', 'Butuh paket custom sesuai kebutuhanmu',
-                'href="'.route('contact').'"', 'Hubungi admin', 'id="bandingkan"',
+                'href="https://wa.me/6285166980701?text=', 'Hubungi admin', 'id="bandingkan"',
             ], false);
         }
+        $this->get(route('contact'))->assertOk()->assertSeeInOrder(['https://wa.me/6285166980701', 'Hubungi via WhatsApp'], false);
         Setting::where('key', 'contact')->firstOrFail()->update(['value' => ['whatsapp' => '081234567890']]);
         foreach (['/', '/packages'] as $path) {
             $this->get($path)->assertSeeInOrder(['id="custom-plan-title"', 'https://wa.me/6281234567890', 'Hubungi admin'], false);

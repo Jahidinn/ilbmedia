@@ -49,13 +49,18 @@ class Labels
         return $date ? Carbon::instance($date)->timezone(config('ilb.timezone'))->locale('id')->translatedFormat('d M Y, H:i').' WIB' : '—';
     }
 
+    public static function adminContactUrl(): string
+    {
+        return self::whatsapp(Settings::get('contact')) ?? route('contact');
+    }
+
     public static function whatsapp(array $settings, ?string $code = null, ?string $event = null): ?string
     {
-        if (empty($settings['whatsapp']) || ($settings['active'] ?? true) === false) {
+        if (($settings['active'] ?? true) === false) {
             return null;
         }
         try {
-            $number = ltrim(Identity::phone($settings['whatsapp']), '+');
+            $number = ltrim(Identity::phone(filled($settings['whatsapp'] ?? null) ? $settings['whatsapp'] : '6285166980701'), '+');
         } catch (ValidationException) {
             return null;
         }

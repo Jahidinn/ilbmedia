@@ -184,26 +184,44 @@
     flex: 0 0 43px;
     display: grid;
     place-items: center;
-    border: 0;
+    padding: 2px;
     border-radius: 50%;
-    color: var(--ilb-accent);
-    background: #e6f2ff;
+    background: linear-gradient(35deg, #ffca38, #ff354b 45%, #ae21cc 80%);
 }
-.hero-profile-heading .icon-button { color: var(--ilb-accent); background: var(--ilb-panel-raised); min-height: 40px; }
+.hero-profile-avatar > * {
+    display: grid;
+    place-items: center;
+    width: 39px;
+    height: 39px;
+    border: 2px solid white;
+    border-radius: 50%;
+    background: var(--ilb-accent);
+    color: white;
+    font: 800 18px/1 'Manrope Variable', sans-serif;
+    letter-spacing: -.06em;
+    object-fit: contain;
+}
+.hero-profile-avatar img { background: white; }
+.hero-profile-heading { font-size: .875rem; }
+.hero-follow { color: #0864cd; font-weight: 700; padding: 10px 6px; }
+.hero-post { display: block; color: inherit; font-size: .8125rem; overflow-wrap: anywhere; }
+.hero-post-icons { display: flex; align-items: center; gap: 6px; padding: 12px 0 8px; }
+.hero-post-icons strong { margin-right: 8px; }
+.hero-post-icons svg {
+    width: 23px;
+    height: 23px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linejoin: round;
+}
+.hero-post-icons svg:last-child { margin-left: auto; }
+.hero-comment { display: block; margin-top: 4px; }
+.hero-post-icons svg:first-child { fill: #ed254e; stroke: #ed254e; }
 .hero-profile .landing-art { border-radius: 12px; box-shadow: none; background: var(--ilb-field); }
 .hero-profile .landing-art img { aspect-ratio: 1.55; }
 .hero-profile .landing-art-custom img { aspect-ratio: auto; height: auto; max-height: 360px; }
-.hero-profile-topics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-top: 10px; }
-.hero-profile-topics span {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 6px;
-    padding: 8px 4px;
-    font-weight: 550;
-    font-size: .8125rem;
-}
-.hero-profile-topics .icon { color: var(--ilb-accent); }
+
 
 .landing-section {
     padding-block: clamp(26px, 4vw, 48px);
@@ -570,7 +588,6 @@
 @media (max-width: 660px) {
     .ilb-site .nav { min-height: 58px; }
     .hero-profile { padding: 10px; }
-    .hero-profile-topics span { gap: 4px; padding: 4px 0; font-size: .75rem; }
 
     .hero-actions .button { flex: 1 1 130px; padding-inline: 8px; font-size: .75rem; }
     .landing-hero-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; padding-block: 25px; }
@@ -629,18 +646,18 @@
     }
     .landing summary { transition: color 160ms; }
     .landing summary > .icon { transition: transform 220ms var(--landing-ease); }
-    .landing :is(.hero-actions .primary, .hero-profile .icon-button, .text-link) .icon {
+    .landing :is(.hero-actions .primary, .hero-follow, .text-link) .icon {
         transition: translate 200ms var(--landing-ease);
     }
-    .landing :is(.hero-profile .icon-button, .client-controls button) {
+    .landing :is(.hero-follow, .client-controls button) {
         transition: scale 140ms, opacity 180ms;
     }
-    .landing :is(.hero-profile .icon-button, .client-controls button):active { scale: .94; }
+    .landing :is(.hero-follow, .client-controls button):active { scale: .94; }
 
     @media (hover: hover) and (pointer: fine) {
         .landing .landing-plan:hover { translate: 0 -2px; }
         .landing .hero-actions .primary:hover .icon { translate: 3px 0; }
-        .landing :is(.hero-profile .icon-button, .text-link):hover .icon { translate: 2px -2px; }
+        .landing :is(.hero-follow, .text-link):hover .icon { translate: 2px -2px; }
     }
 
     /* Preserve native disclosure and keyboard behavior in older browsers. */
