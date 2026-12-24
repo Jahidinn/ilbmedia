@@ -23,12 +23,26 @@ FROM php-base AS vendor
 
 # Perubahan kode aplikasi tidak membatalkan cache instalasi paket.
 COPY --chown=www-data:www-data composer.json composer.lock ./
-RUN COMPOSER_MAX_PARALLEL_HTTP=4 composer install \
+RUN --mount=type=cache,id=ilbmedia-composer,target=/tmp/composer-cache,mode=1777,sharing=locked <<'SH'
+set -eu
+export COMPOSER_CACHE_DIR=/tmp/composer-cache COMPOSER_MAX_PARALLEL_HTTP=4
+# Ulangi hanya kegagalan jaringan Composer (kode 100).
+for delay in 5 10 20 0; do
+    status=0
+    composer install \
         --no-dev \
         --no-interaction \
         --prefer-dist \
         --no-scripts \
-        --no-autoloader
+        --no-autoloader || status=$?
+    if [ "$status" -ne 100 ] || [ "$delay" -eq 0 ]; then
+        exit "$status"
+    fi
+    echo "Koneksi Composer gagal. Mencoba lagi dalam $delay detik..." >&2
+    sleep "$delay"
+    export COMPOSER_MAX_PARALLEL_HTTP=1
+done
+SH
 
 # ---------------------------------------------------------------------------
 # Tahap 2 — Node.js dan npm untuk build serta docker compose exec app
